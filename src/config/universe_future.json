@@ -1,0 +1,242 @@
+[
+    {
+        "symbol": "BZ",
+        "exchange": "NYMEX",
+        "category": "Energy_Metals",
+        "multiplier": 1000
+    },
+    {
+        "symbol": "C",
+        "exchange": "ICEEUSOFT",
+        "category": "Agri_Softs",
+        "multiplier": 10
+    },
+    {
+        "symbol": "CB",
+        "exchange": "CME",
+        "category": "Agri_Softs",
+        "multiplier": 20000
+    },
+    {
+        "symbol": "CC",
+        "exchange": "NYBOT",
+        "category": "Agri_Softs",
+        "multiplier": 10
+    },
+    {
+        "symbol": "CL",
+        "exchange": "NYMEX",
+        "category": "Energy_Metals",
+        "multiplier": 1000
+    },
+    {
+        "symbol": "CSC",
+        "exchange": "CME",
+        "category": "Agri_Softs",
+        "multiplier": 20000
+    },
+    {
+        "symbol": "CT",
+        "exchange": "NYBOT",
+        "category": "Agri_Softs",
+        "multiplier": 50000
+    },
+    {
+        "symbol": "DA",
+        "exchange": "CME",
+        "category": "Agri_Softs",
+        "multiplier": 2000
+    },
+    {
+        "symbol": "DY",
+        "exchange": "CME",
+        "category": "Agri_Softs",
+        "multiplier": 44000
+    },
+    {
+        "symbol": "GC",
+        "exchange": "COMEX",
+        "category": "Energy_Metals",
+        "multiplier": 100
+    },
+    {
+        "symbol": "GDK",
+        "exchange": "CME",
+        "category": "Agri_Softs",
+        "multiplier": 2000
+    },
+    {
+        "symbol": "GF",
+        "exchange": "CME",
+        "category": "Agri_Softs",
+        "multiplier": 50000
+    },
+    {
+        "symbol": "HE",
+        "exchange": "CME",
+        "category": "Agri_Softs",
+        "multiplier": 40000
+    },
+    {
+        "symbol": "HG",
+        "exchange": "COMEX",
+        "category": "Energy_Metals",
+        "multiplier": 25000
+    },
+    {
+        "symbol": "HO",
+        "exchange": "NYMEX",
+        "category": "Energy_Metals",
+        "multiplier": 42000
+    },
+    {
+        "symbol": "KC",
+        "exchange": "NYBOT",
+        "category": "Agri_Softs",
+        "multiplier": 37500
+    },
+    {
+        "symbol": "KE",
+        "exchange": "CBOT",
+        "category": "Agri_Softs",
+        "multiplier": 5000
+    },
+    {
+        "symbol": "LBR",
+        "exchange": "CME",
+        "category": "Agri_Softs",
+        "multiplier": 27.5
+    },
+    {
+        "symbol": "LE",
+        "exchange": "CME",
+        "category": "Agri_Softs",
+        "multiplier": 40000
+    },
+    {
+        "symbol": "MZL",
+        "exchange": "CBOT",
+        "category": "Agri_Softs",
+        "multiplier": 6000
+    },
+    {
+        "symbol": "MZM",
+        "exchange": "CBOT",
+        "category": "Agri_Softs",
+        "multiplier": 10
+    },
+    {
+        "symbol": "NG",
+        "exchange": "NYMEX",
+        "category": "Energy_Metals",
+        "multiplier": 10000
+    },
+    {
+        "symbol": "OJ",
+        "exchange": "NYBOT",
+        "category": "Agri_Softs",
+        "multiplier": 15000
+    },
+    {
+        "symbol": "PA",
+        "exchange": "NYMEX",
+        "category": "Energy_Metals",
+        "multiplier": 100
+    },
+    {
+        "symbol": "PL",
+        "exchange": "NYMEX",
+        "category": "Energy_Metals",
+        "multiplier": 50
+    },
+    {
+        "symbol": "RB",
+        "exchange": "NYMEX",
+        "category": "Energy_Metals",
+        "multiplier": 42000
+    },
+    {
+        "symbol": "RS",
+        "exchange": "NYBOT",
+        "category": "Agri_Softs",
+        "multiplier": 20
+    },
+    {
+        "symbol": "SB",
+        "exchange": "NYBOT",
+        "category": "Agri_Softs",
+        "multiplier": 112000
+    },
+    {
+        "symbol": "SF",
+        "exchange": "NYBOT",
+        "category": "Agri_Softs",
+        "multiplier": 112000
+    },
+    {
+        "symbol": "TN",
+        "exchange": "CBOT",
+        "category": "Interest_Rates",
+        "multiplier": 1000
+    },
+    {
+        "symbol": "TT",
+        "exchange": "NYMEX",
+        "category": "Agri_Softs",
+        "multiplier": 50000
+    },
+    {
+        "symbol": "W",
+        "exchange": "ICEEUSOFT",
+        "category": "Agri_Softs",
+        "multiplier": 50
+    },
+    {
+        "symbol": "ZC",
+        "exchange": "CBOT",
+        "category": "Agri_Softs",
+        "multiplier": 5000
+    },
+    {
+        "symbol": "ZL",
+        "exchange": "CBOT",
+        "category": "Agri_Softs",
+        "multiplier": 60000
+    },
+    {
+        "symbol": "ZM",
+        "exchange": "CBOT",
+        "category": "Agri_Softs",
+        "multiplier": 100
+    },
+    {
+        "symbol": "ZN",
+        "exchange": "CBOT",
+        "category": "Interest_Rates",
+        "multiplier": 1000
+    },
+    {
+        "symbol": "ZO",
+        "exchange": "CBOT",
+        "category": "Agri_Softs",
+        "multiplier": 5000
+    },
+    {
+        "symbol": "ZR",
+        "exchange": "CBOT",
+        "category": "Agri_Softs",
+        "multiplier": 2000
+    },
+    {
+        "symbol": "ZS",
+        "exchange": "CBOT",
+        "category": "Agri_Softs",
+        "multiplier": 5000
+    },
+    {
+        "symbol": "ZW",
+        "exchange": "CBOT",
+        "category": "Agri_Softs",
+        "multiplier": 5000
+    }
+]

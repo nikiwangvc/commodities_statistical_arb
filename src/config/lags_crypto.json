@@ -1,0 +1,138 @@
+{
+    "Lag6": {
+        "Assets": [
+            "ADA",
+            "UNI"
+        ],
+        "Coint_Vector": [
+            2.882643,
+            -3.211076
+        ],
+        "Beta": 1.1139346773082897,
+        "Alpha": -0.01585,
+        "Half_Life_Days": 43.73,
+        "multiple": [
+            1.0,
+            1.0
+        ]
+    },
+    "Lag24": {
+        "Assets": [
+            "LTC",
+            "SUI"
+        ],
+        "Coint_Vector": [
+            6.319923,
+            -1.248036
+        ],
+        "Beta": 0.19747645659606927,
+        "Alpha": -0.020675,
+        "Half_Life_Days": 33.53,
+        "multiple": [
+            1.0,
+            1.0
+        ]
+    },
+    "Lag16": {
+        "Assets": [
+            "BTC",
+            "SOL"
+        ],
+        "Coint_Vector": [
+            1.853888,
+            -1.314012
+        ],
+        "Beta": 0.7087871543480512,
+        "Alpha": -0.002362,
+        "Half_Life_Days": 293.5,
+        "multiple": [
+            1.0,
+            1.0
+        ]
+    },
+    "Lag10": {
+        "Assets": [
+            "AVAX",
+            "NEAR"
+        ],
+        "Coint_Vector": [
+            3.328653,
+            -3.296978
+        ],
+        "Beta": 0.99048413877926,
+        "Alpha": -0.01634,
+        "Half_Life_Days": 42.42,
+        "multiple": [
+            1.0,
+            1.0
+        ]
+    },
+    "Lag1": {
+        "Assets": [
+            "AAVE",
+            "ADA"
+        ],
+        "Coint_Vector": [
+            2.599698,
+            -2.513832
+        ],
+        "Beta": 0.9669707789135507,
+        "Alpha": -0.007035,
+        "Half_Life_Days": 98.52,
+        "multiple": [
+            1.0,
+            1.0
+        ]
+    },
+    "Lag4": {
+        "Assets": [
+            "ADA",
+            "LTC"
+        ],
+        "Coint_Vector": [
+            1.625049,
+            -3.674297
+        ],
+        "Beta": 2.261037667171882,
+        "Alpha": -0.009504,
+        "Half_Life_Days": 72.93,
+        "multiple": [
+            1.0,
+            1.0
+        ]
+    },
+    "Lag23": {
+        "Assets": [
+            "LTC",
+            "SOL"
+        ],
+        "Coint_Vector": [
+            2.479374,
+            -0.019922
+        ],
+        "Beta": 0.008035092729051767,
+        "Alpha": -0.006508,
+        "Half_Life_Days": 106.5,
+        "multiple": [
+            1.0,
+            1.0
+        ]
+    },
+    "Lag2": {
+        "Assets": [
+            "AAVE",
+            "XLM"
+        ],
+        "Coint_Vector": [
+            3.75462,
+            -3.974966
+        ],
+        "Beta": 1.0586866314034444,
+        "Alpha": -0.021692,
+        "Half_Life_Days": 31.95,
+        "multiple": [
+            1.0,
+            1.0
+        ]
+    }
+}

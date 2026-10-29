@@ -1,0 +1,14 @@
+# Minimal requirements for the Docker live-trading image.
+# Excludes backtesting-only packages (vectorbt, backtrader, matplotlib)
+# that are only needed locally and cause build failures on slim Linux images
+# (vectorbt>=1.0 pulls in numba/llvmlite which need LLVM headers).
+#
+# nautilus_trader is intentionally omitted here; it is installed separately
+# in the Dockerfile with the [hyperliquid] extras.
+pandas>=2.0
+numpy>=1.26
+statsmodels>=0.14
+requests>=2.31
+scipy>=1.10
+plotly>=5.0
+hyperliquid-python-sdk>=0.23.0

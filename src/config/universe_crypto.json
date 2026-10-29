@@ -1,0 +1,267 @@
+[
+    {
+        "symbol": "AAVE",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "ADA",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "ALGO",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "APT",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "ARB",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "ASTER",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "ATOM",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "AVAX",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "BCH",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "BNB",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "BTC",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "CC",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "CL",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "CRV",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "DOGE",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "DOT",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "ENA",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "ETH",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "FARTCOIN",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "FET",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "FTM",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "HBAR",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "INJ",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "JUP",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "LDO",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "LINK",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "LIT",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "LTC",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "MORPHO",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "MON",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "NEAR",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "PAXG",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "PUMP",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "OP",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "SEI",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "SOL",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "SUI",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "TAO",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "TIA",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "TON",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "TRX",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "UNI",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "VIRTUAL",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "VVV",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "WIF",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "WLD",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "WLFI",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "XLM",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "XMR",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "XPL",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "XRP",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "ZEC",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    },
+    {
+        "symbol": "ZRO",
+        "exchange": "BINANCE",
+        "category": "Crypto"
+    }    
+]

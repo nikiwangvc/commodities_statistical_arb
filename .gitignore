@@ -1,0 +1,11 @@
+__pycache__
+/src/yf/__pycache__
+/src/cli/__pycache__
+/data
+.env
+/src/config/tws.json
+ib-gateway/
+/.kilo
+/.claude
+/.mypy_cache
+/.ruff_cache

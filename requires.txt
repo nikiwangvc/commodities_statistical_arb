@@ -1,0 +1,9 @@
+yfinance>=0.2.36
+pandas>=2.0
+numpy>=1.26
+statsmodels>=0.14
+requests>=2.31
+scipy>=1.10
+matplotlib>=3.8
+nautilus_trader>=1.225.0
+hyperliquid-python-sdk>=0.23.0

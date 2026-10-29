@@ -1,0 +1,27 @@
+{
+  "_comment": "Live trading config for IB futures. Edit before deployment.",
+
+  "default_exchange": "CME",
+
+  "ib": {
+    "host":      "ib-gateway",
+    "port":      4004,
+    "client_id": 2
+  },
+
+  "initial_cash": 200000.0,
+
+  "state_db": "data/future/live/state.db",
+
+  "monitor_dir": "data/future/live/monitor",
+
+  "history_years": 2,
+  "roll_days":     5,
+  "duration_str":  "6 M",
+
+  "twap": {
+    "notional_per_slice": 20000.0,
+    "n_slices":           5,
+    "interval_sec":       120
+  }
+}

@@ -1,0 +1,172 @@
+# StatsArb live trading — Docker Compose
+#
+# Services
+# ────────
+#   ib-gateway   IB Gateway headless (required only for the future branch)
+#   live-future  futures live_multi.py (depends on ib-gateway)
+#   live-crypto  crypto  live_multi.py (fully independent)
+#   dashboard    Streamlit monitor (reads data/ from either branch)
+#
+# Persistent volumes
+# ──────────────────
+#   ./data          SQLite DBs, monitor CSVs, NAV logs (bind-mounted)
+#   ./src/config    JSON config files (bind-mounted; change without rebuild)
+#
+# Secrets (set in .env — never commit that file)
+#   TWS_USERID       IB Gateway username
+#   TWS_PASSWORD     IB Gateway password
+#   HL_PRIVATE_KEY   Hyperliquid wallet private key (0x-prefixed)
+#
+# Quickstart
+# ──────────
+#   cp .env.example .env        # then fill in your credentials
+#   docker compose build
+#   docker compose up -d ib-gateway live-future live-crypto dashboard
+
+name: statsarb
+
+# ── shared build ──────────────────────────────────────────────────────────────
+x-app: &app
+  build:
+    context: .
+    dockerfile: Dockerfile
+  restart: unless-stopped
+  volumes:
+    - ./data:/app/data
+    - ./src/config:/app/src/config:ro   # config changes without rebuild
+  logging:
+    driver: "json-file"
+    options:
+      max-size: "50m"
+      max-file: "5"
+
+# ── services ──────────────────────────────────────────────────────────────────
+services:
+
+  # ── IB Gateway (headless, API-only) ────────────────────────────────────────
+  # Uses ghcr.io/gnzsnz/ib-gateway (actively maintained; handles current IB
+  # login dialog via Xvfb + IBC + socat).
+  #
+  # Port mapping (socat inside the container):
+  #   internal 4002 (paper) → container 0.0.0.0:4004
+  #   internal 4001 (live)  → container 0.0.0.0:4003
+  # live_future.json must set "host": "ib-gateway", "port": 4004 (paper)
+  #                                               or "port": 4003 (live)
+  ib-gateway:
+    image: ghcr.io/gnzsnz/ib-gateway:stable
+    restart: unless-stopped
+    environment:
+      TWS_USERID:              ${TWS_USERID}
+      TWS_PASSWORD:            ${TWS_PASSWORD}
+      TRADING_MODE:            ${TRADING_MODE:-paper}
+      TWS_ACCEPT_INCOMING:     accept   # allow API connections from other containers
+      READ_ONLY_API:           no       # must be 'no' to allow order placement
+      TWOFA_TIMEOUT_ACTION:    ${TWOFA_TIMEOUT_ACTION:-exit}
+      TIME_ZONE:               ${TZ:-Etc/UTC}
+    ports:
+      # Expose socat ports to the Docker network only (not to host).
+      # live-future reaches them at ib-gateway:4004 (paper) / ib-gateway:4003 (live).
+      - "4004"
+      - "4003"
+      - "6080:6080"            # <--- Add this for Web UI (noVNC)
+      - "5900:5900"            # <--- Add this for VNC Client (Optional)      
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/4004'"]  # paper port via socat
+      interval: 30s
+      timeout: 5s
+      retries: 12
+      start_period: 120s  # IB Gateway takes 60–120 s to authenticate on first start
+
+  # ── Futures live trading ────────────────────────────────────────────────────
+  live-future:
+    <<: *app
+    container_name: statsarb-live-future
+    depends_on:
+      ib-gateway:
+        condition: service_healthy
+    environment:
+      # No secrets needed here — IB auth is in ib-gateway service.
+      TZ: ${TZ:-UTC}
+    command:
+      - python
+      - src/cli/live_multi.py
+      - --type
+      - future
+      - --log-level
+      - ${LOG_LEVEL:-INFO}
+
+  # ── Crypto live trading ─────────────────────────────────────────────────────
+  live-crypto:
+    <<: *app
+    container_name: statsarb-live-crypto
+    environment:
+      HL_PRIVATE_KEY: ${HL_PRIVATE_KEY}
+      TZ: ${TZ:-UTC}
+    command:
+      - python
+      - src/cli/live_multi.py
+      - --type
+      - crypto
+      - --log-level
+      - ${LOG_LEVEL:-INFO}
+
+  # ── Streamlit monitoring dashboards (separate for future & crypto) ────────
+  # Two services are provided so each dashboard can be exposed on its own host port.
+
+  dashboard-future:
+    <<: *app
+    container_name: statsarb-dashboard-future
+    ports:
+      - "8501:8501"                     # host 8501 → container 8501 (future)
+    volumes:
+      - ./data:/app/data:ro             # read-only — dashboard never writes
+      - ./src/config:/app/src/config:ro
+    command:
+      - streamlit
+      - run
+      - src/monitor/dashboard.py
+      - --server.port=8501
+      - --server.address=0.0.0.0
+      - --server.headless=true
+      - --
+      - --type
+      - future
+
+  dashboard-crypto:
+    <<: *app
+    container_name: statsarb-dashboard-crypto
+    ports:
+      - "8502:8501"                     # host 8502 → container 8501 (crypto)
+    volumes:
+      - ./data:/app/data:ro             # read-only — dashboard never writes
+      - ./src/config:/app/src/config:ro
+    command:
+      - streamlit
+      - run
+      - src/monitor/dashboard.py
+      - --server.port=8501
+      - --server.address=0.0.0.0
+      - --server.headless=true
+      - --
+      - --type
+      - crypto
+
+  # ── Dashboard on port 8082 ────────────────────────────────────────────────────
+  dashboard-8082:
+    <<: *app
+    container_name: statsarb-dashboard-8082
+    ports:
+      - "8082:8501"                     # host 8082 → container 8501
+    volumes:
+      - ./data:/app/data:ro             # read-only — dashboard never writes
+      - ./src/config:/app/src/config:ro
+    command:
+      - streamlit
+      - run
+      - src/monitor/dashboard.py
+      - --server.port=8501
+      - --server.address=0.0.0.0
+      - --server.headless=true
+      - --
+      - --type
+      - ${DASHBOARD_TYPE:-future}

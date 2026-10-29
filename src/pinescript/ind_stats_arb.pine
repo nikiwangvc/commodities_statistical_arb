@@ -1,0 +1,187 @@
+//@version=6
+indicator(
+     title      = "StatArb · Z-Score Mean Reversion [v6]",
+     shorttitle = "StatArb v6",
+     overlay    = false
+ )
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  INPUTS
+// ══════════════════════════════════════════════════════════════════════════════
+
+// Phase 2 — Z-Score Signal
+string g2       = "Phase 2 · Z-Score Signal"
+int   i_zLen    = input.int  (63,  "Lookback (bars)",             minval=10, maxval=504, group=g2)
+float i_zEntry  = input.float(2.5,  "Entry |Z| Threshold",         minval=0.5, step=0.1,  group=g2)
+float i_zExit   = input.float(0.5,  "Exit  |Z| Threshold",         minval=-3.0, step=0.1,  group=g2)
+float i_zStop      = input.float(4.0,  "Stop  |Z| Delta from entry",   minval=0.5, step=0.5,  group=g2)
+float i_confirmBuf = input.float(0.5,  "Confirm skip buffer (vs exit)", minval=0.0, step=0.1,  group=g2)
+
+// Phase 4 — OU Half-Life
+string g4       = "Phase 4 · OU Half-Life"
+int   i_ouLen   = input.int  (63,  "OU Regression Lookback",      minval=10, maxval=504, group=g4)
+float i_hlMin   = input.float(3, "Min Valid Half-Life (bars)",  minval=1,  step=1.0,   group=g4)
+float i_hlMax   = input.float(30, "Max Valid Half-Life (bars)",  minval=2,  step=1.0,   group=g4)
+bool  i_hlFilter = input.bool (false, "Enable Half-Life Filter",                             group=g4)
+
+// Display / Backtest Range
+string gd        = "Display"
+int   i_startDate = input.time(timestamp("2023-01-01"), "Start Date",                       group=gd)
+bool  i_showHL  = input.bool(true, "Show Half-Life Label",                                  group=gd)
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  PHASE 2 · Z-SCORE
+// ══════════════════════════════════════════════════════════════════════════════
+
+float price  = close
+float mu     = ta.sma(price, i_zLen)
+float sigma  = ta.stdev(price, i_zLen)
+float zscore = sigma > 1e-10 ? (price - mu) / sigma : 0.0
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  PHASE 4 · ORNSTEIN-UHLENBECK HALF-LIFE (Rolling OLS)
+// ══════════════════════════════════════════════════════════════════════════════
+
+float dy     = price - nz(price[1])        // Δε_t
+float xl     = nz(price[1])                // ε_{t-1}
+
+float sx     = math.sum(xl,      i_ouLen)
+float sdy    = math.sum(dy,      i_ouLen)
+float sxy    = math.sum(xl * dy, i_ouLen)
+float sx2    = math.sum(xl * xl, i_ouLen)
+
+float n_float = float(i_ouLen)
+float D       = n_float * sx2 - sx * sx
+float theta   = D != 0.0 ? (n_float * sxy - sx * sdy) / D : na
+
+// Half-Life = −ln(2) / θ
+float halfLife = not na(theta) and theta < 0.0 ? -math.log(2.0) / theta : na
+
+bool  hlValid  = not i_hlFilter or
+                 (not na(halfLife) and halfLife >= i_hlMin and halfLife <= i_hlMax)
+// ══════════════════════════════════════════════════════════════════════════════
+//  POSITION STATE  (replaces strategy.position_size)
+// ══════════════════════════════════════════════════════════════════════════════
+
+var int   posState    = 0   // 0=flat  1=long  -1=short
+var float longEntryZ  = na
+var float shortEntryZ = na
+
+bool flat    = posState == 0
+bool inLong  = posState == 1
+bool inShort = posState == -1
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  SIGNALS
+// ══════════════════════════════════════════════════════════════════════════════
+
+bool afterStart = time >= i_startDate
+
+// Primary signals — arm the pending state, do NOT enter immediately
+bool longSig   = flat and zscore <= -i_zEntry and hlValid and afterStart
+bool shortSig  = flat and zscore >=  i_zEntry and hlValid and afterStart
+
+// ─── Confirmation state ───────────────────────────────────────────────────────
+var bool  pendingLong  = false
+var bool  pendingShort = false
+
+bool zRising  = zscore > zscore[1]
+bool zFalling = zscore < zscore[1]
+
+// Confirm on the first bar that (a) is no longer triggering a new signal AND
+// (b) Z is moving toward the mean — classic reversion confirmation
+bool confirmLong  = pendingLong  and not longSig  and zRising  and flat and hlValid and afterStart
+bool confirmShort = pendingShort and not shortSig and zFalling and flat and hlValid and afterStart
+
+// Skip if Z has already reverted to within i_confirmBuf of the exit threshold
+bool skipLong  = zscore >= (i_zExit - i_confirmBuf)
+bool skipShort = zscore <= (-i_zExit + i_confirmBuf)
+
+// Actual entry triggers
+bool doLong  = confirmLong and not skipLong
+bool doShort = confirmShort and not skipShort
+
+// Set pending on primary signal
+if longSig
+    pendingLong  := true
+    pendingShort := false
+if shortSig
+    pendingShort := true
+    pendingLong  := false
+
+// Clear pending once confirmation fires (whether traded or skipped)
+if confirmLong
+    pendingLong := false
+if confirmShort
+    pendingShort := false
+
+// Cancel stale pending if Z drifts all the way to exit without ever confirming
+if pendingLong  and zscore >= i_zExit
+    pendingLong  := false
+if pendingShort and zscore <= -i_zExit
+    pendingShort := false
+
+// ─── Exits ────────────────────────────────────────────────────────────────────
+bool exitLong  = inLong  and zscore >= i_zExit
+bool exitShort = inShort and zscore <= -i_zExit
+
+// Stop: delta below/above the entry Z-score (not an absolute level)
+bool stopLong  = inLong  and not na(longEntryZ)  and zscore <= (longEntryZ  - i_zStop)
+bool stopShort = inShort and not na(shortEntryZ) and zscore >= (shortEntryZ + i_zStop)
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  UPDATE POSITION STATE
+// ══════════════════════════════════════════════════════════════════════════════
+
+if doLong
+    posState   := 1
+    longEntryZ := zscore
+if doShort
+    posState    := -1
+    shortEntryZ := zscore
+if exitLong or stopLong
+    posState := 0
+if exitShort or stopShort
+    posState := 0
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  PLOTS
+// ══════════════════════════════════════════════════════════════════════════════
+
+color zCol = inLong ? color.lime : inShort ? color.red : color.white
+plot(zscore, "Z-Score", color=zCol, linewidth=2)
+
+plot( i_zEntry,  "Entry+", color=color.new(color.red,    30), linewidth=1)
+plot(-i_zEntry,  "Entry−", color=color.new(color.lime,   30), linewidth=1)
+plot( i_zExit,   "Exit+",  color=color.new(color.orange, 60), linewidth=1)
+plot(-i_zExit,   "Exit−",  color=color.new(color.teal,   60), linewidth=1)
+float stopLongLevel  = inLong  and not na(longEntryZ)  ? longEntryZ  - i_zStop : na
+float stopShortLevel = inShort and not na(shortEntryZ) ? shortEntryZ + i_zStop : na
+plot(stopLongLevel,  "StopL",  color=color.new(color.maroon, 30), linewidth=1)
+plot(stopShortLevel, "StopS",  color=color.new(color.maroon, 30), linewidth=1)
+plot(0.0,        "Zero",   color=color.new(color.gray,   40), linewidth=1)
+
+bgcolor(zscore >=  i_zEntry ? color.new(color.red,    88) : na, title="Short zone")
+bgcolor(zscore <= -i_zEntry ? color.new(color.lime,   88) : na, title="Long zone")
+
+// ─── Entry signals ────────────────────────────────────────────────────────────
+plotshape(doLong,  "BUY",        shape.triangleup,   location.bottom, color.lime,                  size=size.small)
+plotshape(doShort, "SELL",       shape.triangledown, location.top,    color.red,                   size=size.small)
+
+// ─── Exit signals ─────────────────────────────────────────────────────────────
+plotshape(exitLong,  "EXIT LONG",  shape.circle, location.top,    color.new(color.orange, 0), size=size.small)
+plotshape(exitShort, "EXIT SHORT", shape.circle, location.bottom, color.new(color.orange, 0), size=size.small)
+plotshape(stopLong,  "STOP LONG",  shape.xcross, location.top,    color.new(color.red,    0), size=size.small)
+plotshape(stopShort, "STOP SHORT", shape.xcross, location.bottom, color.new(color.red,    0), size=size.small)
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  PHASE 4 · HALF-LIFE LABEL
+// ══════════════════════════════════════════════════════════════════════════════
+
+if i_showHL and barstate.islast
+    string hl_str = na(halfLife)
+         ? "Half-Life: N/A (θ ≥ 0 — not mean-reverting)"
+         : "Half-Life: " + str.tostring(math.round(halfLife, 1)) + " bars" +
+           (hlValid ? "  ✓ VALID" : "  ✗ OUT OF RANGE [" + str.tostring(i_hlMin, "#") + "–" + str.tostring(i_hlMax, "#") + "]")
+    color hl_col = na(halfLife) ? color.gray : hlValid ? color.lime : color.orange
+    label.new(bar_index, 0.0, hl_str, style=label.style_label_left, color=hl_col, textcolor=color.black, size=size.small)

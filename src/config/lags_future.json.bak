@@ -1,0 +1,629 @@
+{
+    "Lag26": {
+        "Assets": [
+            "OJ",
+            "W"
+        ],
+        "Coint_Vector": [
+            3.59934,
+            -14.772562
+        ],
+        "Beta": 4.104241888790723,
+        "Alpha": -0.033448,
+        "Half_Life_Days": 20.72,
+        "multiple": [
+            15000.0,
+            50.0
+        ],
+        "exchange_a": "NYBOT",
+        "exchange_b": "ICEEUSOFT"
+    },
+    "Lag2": {
+        "Assets": [
+            "GC",
+            "GC2"
+        ],
+        "Coint_Vector": [
+            334.217851,
+            -324.533963
+        ],
+        "Beta": 0.9710252221087976,
+        "Alpha": -0.111974,
+        "Half_Life_Days": 6.19,
+        "multiple": [
+            100.0,
+            100.0
+        ],
+        "exchange_a": "COMEX",
+        "exchange_b": "COMEX"
+    },
+    "Lag24": {
+        "Assets": [
+            "LBR",
+            "W"
+        ],
+        "Coint_Vector": [
+            11.01549,
+            -22.547342
+        ],
+        "Beta": 2.046875990083056,
+        "Alpha": -0.055787,
+        "Half_Life_Days": 12.42,
+        "multiple": [
+            27.5,
+            50.0
+        ],
+        "exchange_a": "CME",
+        "exchange_b": "ICEEUSOFT"
+    },
+    "Lag30": {
+        "Assets": [
+            "SF",
+            "W"
+        ],
+        "Coint_Vector": [
+            29.815828,
+            -32.94674
+        ],
+        "Beta": 1.105008386820584,
+        "Alpha": -0.09624,
+        "Half_Life_Days": 7.2,
+        "multiple": [
+            112000.0,
+            50.0
+        ],
+        "exchange_a": "NYBOT",
+        "exchange_b": "ICEEUSOFT"
+    },
+    "Lag29": {
+        "Assets": [
+            "SB",
+            "ZR"
+        ],
+        "Coint_Vector": [
+            17.005393,
+            -12.062874
+        ],
+        "Beta": 0.7093557908364717,
+        "Alpha": -0.044234,
+        "Half_Life_Days": 15.67,
+        "multiple": [
+            112000.0,
+            2000.0
+        ],
+        "exchange_a": "NYBOT",
+        "exchange_b": "CBOT"
+    },
+    "Lag19": {
+        "Assets": [
+            "CT",
+            "TT"
+        ],
+        "Coint_Vector": [
+            83.320455,
+            -76.13011
+        ],
+        "Beta": 0.9137025235879953,
+        "Alpha": -0.089736,
+        "Half_Life_Days": 7.72,
+        "multiple": [
+            50000.0,
+            50000.0
+        ],
+        "exchange_a": "NYBOT",
+        "exchange_b": "NYMEX"
+    },
+    "Lag23": {
+        "Assets": [
+            "LBR",
+            "SB"
+        ],
+        "Coint_Vector": [
+            14.721009,
+            -14.58331
+        ],
+        "Beta": 0.9906460895445415,
+        "Alpha": -0.041949,
+        "Half_Life_Days": 16.52,
+        "multiple": [
+            27.5,
+            112000.0
+        ],
+        "exchange_a": "CME",
+        "exchange_b": "NYBOT"
+    },
+    "Lag10": {
+        "Assets": [
+            "CB",
+            "CC"
+        ],
+        "Coint_Vector": [
+            2.357706,
+            -2.207456
+        ],
+        "Beta": 0.9362728007648113,
+        "Alpha": -0.007663,
+        "Half_Life_Days": 90.45,
+        "multiple": [
+            20000.0,
+            10.0
+        ],
+        "exchange_a": "CME",
+        "exchange_b": "NYBOT"
+    },
+    "Lag12": {
+        "Assets": [
+            "CB",
+            "DA"
+        ],
+        "Coint_Vector": [
+            3.731704,
+            -23.40068
+        ],
+        "Beta": 6.270776031539479,
+        "Alpha": -0.026208,
+        "Half_Life_Days": 26.45,
+        "multiple": [
+            20000.0,
+            2000.0
+        ],
+        "exchange_a": "CME",
+        "exchange_b": "CME"
+    },
+    "Lag27": {
+        "Assets": [
+            "SB",
+            "SF"
+        ],
+        "Coint_Vector": [
+            16.610907,
+            -29.331371
+        ],
+        "Beta": 1.7657898512104124,
+        "Alpha": -0.043537,
+        "Half_Life_Days": 15.92,
+        "multiple": [
+            112000.0,
+            112000.0
+        ],
+        "exchange_a": "NYBOT",
+        "exchange_b": "NYBOT"
+    },
+    "Lag22": {
+        "Assets": [
+            "KE",
+            "ZM"
+        ],
+        "Coint_Vector": [
+            17.204247,
+            -22.251853
+        ],
+        "Beta": 1.293393020920939,
+        "Alpha": -0.050463,
+        "Half_Life_Days": 13.74,
+        "multiple": [
+            5000.0,
+            100.0
+        ],
+        "exchange_a": "CBOT",
+        "exchange_b": "CBOT"
+    },
+    "Lag17": {
+        "Assets": [
+            "CSC",
+            "W"
+        ],
+        "Coint_Vector": [
+            13.62899,
+            -19.124777
+        ],
+        "Beta": 1.4032424266214887,
+        "Alpha": -0.047388,
+        "Half_Life_Days": 14.63,
+        "multiple": [
+            20000.0,
+            50.0
+        ],
+        "exchange_a": "CME",
+        "exchange_b": "ICEEUSOFT"
+    },
+    "Lag11": {
+        "Assets": [
+            "CB",
+            "CSC"
+        ],
+        "Coint_Vector": [
+            11.537724,
+            -43.05735
+        ],
+        "Beta": 3.7318755414846114,
+        "Alpha": -0.062509,
+        "Half_Life_Days": 11.09,
+        "multiple": [
+            20000.0,
+            20000.0
+        ],
+        "exchange_a": "CME",
+        "exchange_b": "CME"
+    },
+    "Lag18": {
+        "Assets": [
+            "CSC",
+            "ZR"
+        ],
+        "Coint_Vector": [
+            30.000433,
+            -13.205561
+        ],
+        "Beta": 0.44017901341623966,
+        "Alpha": -0.048112,
+        "Half_Life_Days": 14.41,
+        "multiple": [
+            20000.0,
+            2000.0
+        ],
+        "exchange_a": "CME",
+        "exchange_b": "CBOT"
+    },
+    "Lag28": {
+        "Assets": [
+            "SB",
+            "W"
+        ],
+        "Coint_Vector": [
+            20.038268,
+            -42.89409
+        ],
+        "Beta": 2.140608659391121,
+        "Alpha": -0.049787,
+        "Half_Life_Days": 13.92,
+        "multiple": [
+            112000.0,
+            50.0
+        ],
+        "exchange_a": "NYBOT",
+        "exchange_b": "ICEEUSOFT"
+    },
+    "Lag33": {
+        "Assets": [
+            "ZM",
+            "ZW"
+        ],
+        "Coint_Vector": [
+            23.920718,
+            -17.949087
+        ],
+        "Beta": 0.7503573680355246,
+        "Alpha": -0.058433,
+        "Half_Life_Days": 11.86,
+        "multiple": [
+            100.0,
+            5000.0
+        ],
+        "exchange_a": "CBOT",
+        "exchange_b": "CBOT"
+    },
+    "Lag13": {
+        "Assets": [
+            "CB",
+            "ZR"
+        ],
+        "Coint_Vector": [
+            12.030857,
+            -21.49737
+        ],
+        "Beta": 1.786852757039669,
+        "Alpha": -0.036918,
+        "Half_Life_Days": 18.78,
+        "multiple": [
+            20000.0,
+            2000.0
+        ],
+        "exchange_a": "CME",
+        "exchange_b": "CBOT"
+    },
+    "Lag4": {
+        "Assets": [
+            "ZM",
+            "ZM2"
+        ],
+        "Coint_Vector": [
+            67.196295,
+            -71.923143
+        ],
+        "Beta": 1.0703438783343633,
+        "Alpha": -0.031185,
+        "Half_Life_Days": 22.23,
+        "multiple": [
+            100.0,
+            100.0
+        ],
+        "exchange_a": "CBOT",
+        "exchange_b": "CBOT"
+    },
+    "Lag32": {
+        "Assets": [
+            "W",
+            "ZR"
+        ],
+        "Coint_Vector": [
+            22.109151,
+            -7.253246
+        ],
+        "Beta": 0.328065333671112,
+        "Alpha": -0.050432,
+        "Half_Life_Days": 13.74,
+        "multiple": [
+            50.0,
+            2000.0
+        ],
+        "exchange_a": "ICEEUSOFT",
+        "exchange_b": "CBOT"
+    },
+    "Lag21": {
+        "Assets": [
+            "KE",
+            "SF"
+        ],
+        "Coint_Vector": [
+            9.161782,
+            -15.498892
+        ],
+        "Beta": 1.69168967347182,
+        "Alpha": -0.015166,
+        "Half_Life_Days": 45.7,
+        "multiple": [
+            5000.0,
+            112000.0
+        ],
+        "exchange_a": "CBOT",
+        "exchange_b": "NYBOT"
+    },
+    "Lag1": {
+        "Assets": [
+            "CL",
+            "CL2"
+        ],
+        "Coint_Vector": [
+            72.278851,
+            -76.215291
+        ],
+        "Beta": 1.054461850811657,
+        "Alpha": -0.045593,
+        "Half_Life_Days": 15.2,
+        "multiple": [
+            1000.0,
+            1000.0
+        ],
+        "exchange_a": "NYMEX",
+        "exchange_b": "NYMEX"
+    },
+    "Lag31": {
+        "Assets": [
+            "SF",
+            "ZW"
+        ],
+        "Coint_Vector": [
+            15.757257,
+            -10.021742
+        ],
+        "Beta": 0.636008031093229,
+        "Alpha": -0.019298,
+        "Half_Life_Days": 35.92,
+        "multiple": [
+            112000.0,
+            5000.0
+        ],
+        "exchange_a": "NYBOT",
+        "exchange_b": "CBOT"
+    },
+    "Lag3": {
+        "Assets": [
+            "W",
+            "W2"
+        ],
+        "Coint_Vector": [
+            22.066705,
+            -36.469234
+        ],
+        "Beta": 1.6526814492693858,
+        "Alpha": -0.023877,
+        "Half_Life_Days": 29.03,
+        "multiple": [
+            50.0,
+            50.0
+        ],
+        "exchange_a": "ICEEUSOFT",
+        "exchange_b": "ICEEUSOFT"
+    },
+    "Lag25": {
+        "Assets": [
+            "MZL",
+            "ZL"
+        ],
+        "Coint_Vector": [
+            113.813563,
+            -113.97664
+        ],
+        "Beta": 1.001432843289512,
+        "Alpha": -0.999547,
+        "Half_Life_Days": 0.69,
+        "multiple": [
+            6000.0,
+            60000.0
+        ],
+        "exchange_a": "CBOT",
+        "exchange_b": "CBOT"
+    },
+    "Lag14": {
+        "Assets": [
+            "CC",
+            "SB"
+        ],
+        "Coint_Vector": [
+            2.024605,
+            -5.614954
+        ],
+        "Beta": 2.7733577660827664,
+        "Alpha": -0.012103,
+        "Half_Life_Days": 57.27,
+        "multiple": [
+            10.0,
+            112000.0
+        ],
+        "exchange_a": "NYBOT",
+        "exchange_b": "NYBOT"
+    },
+    "Lag9": {
+        "Assets": [
+            "C",
+            "W"
+        ],
+        "Coint_Vector": [
+            1.609847,
+            -12.596803
+        ],
+        "Beta": 7.824844845503951,
+        "Alpha": -0.022099,
+        "Half_Life_Days": 31.37,
+        "multiple": [
+            10.0,
+            50.0
+        ],
+        "exchange_a": "ICEEUSOFT",
+        "exchange_b": "ICEEUSOFT"
+    },
+    "Lag8": {
+        "Assets": [
+            "C",
+            "SF"
+        ],
+        "Coint_Vector": [
+            1.666606,
+            -11.103009
+        ],
+        "Beta": 6.6620478985435065,
+        "Alpha": -0.009733,
+        "Half_Life_Days": 71.21,
+        "multiple": [
+            10.0,
+            112000.0
+        ],
+        "exchange_a": "ICEEUSOFT",
+        "exchange_b": "NYBOT"
+    },
+    "Lag20": {
+        "Assets": [
+            "DA",
+            "GDK"
+        ],
+        "Coint_Vector": [
+            19.603624,
+            -3.825385
+        ],
+        "Beta": 0.19513662371814516,
+        "Alpha": -0.014282,
+        "Half_Life_Days": 48.53,
+        "multiple": [
+            2000.0,
+            2000.0
+        ],
+        "exchange_a": "CME",
+        "exchange_b": "CME"
+    },
+    "Lag15": {
+        "Assets": [
+            "CC",
+            "SF"
+        ],
+        "Coint_Vector": [
+            1.571947,
+            -10.227666
+        ],
+        "Beta": 6.5063682172490545,
+        "Alpha": -0.00894,
+        "Half_Life_Days": 77.53,
+        "multiple": [
+            10.0,
+            112000.0
+        ],
+        "exchange_a": "NYBOT",
+        "exchange_b": "NYBOT"
+    },
+    "Lag16": {
+        "Assets": [
+            "CC",
+            "W"
+        ],
+        "Coint_Vector": [
+            1.537984,
+            -11.597591
+        ],
+        "Beta": 7.540774806499937,
+        "Alpha": -0.020154,
+        "Half_Life_Days": 34.39,
+        "multiple": [
+            10.0,
+            50.0
+        ],
+        "exchange_a": "NYBOT",
+        "exchange_b": "ICEEUSOFT"
+    },
+    "Lag7": {
+        "Assets": [
+            "C",
+            "SB"
+        ],
+        "Coint_Vector": [
+            2.130317,
+            -6.475388
+        ],
+        "Beta": 3.0396358851757745,
+        "Alpha": -0.013749,
+        "Half_Life_Days": 50.42,
+        "multiple": [
+            10.0,
+            112000.0
+        ],
+        "exchange_a": "ICEEUSOFT",
+        "exchange_b": "NYBOT"
+    },
+    "Lag6": {
+        "Assets": [
+            "C",
+            "GDK"
+        ],
+        "Coint_Vector": [
+            1.928256,
+            -5.853269
+        ],
+        "Beta": 3.035524847323177,
+        "Alpha": -0.004764,
+        "Half_Life_Days": 145.49,
+        "multiple": [
+            10.0,
+            2000.0
+        ],
+        "exchange_a": "ICEEUSOFT",
+        "exchange_b": "CME"
+    },
+    "Lag5": {
+        "Assets": [
+            "C",
+            "CB"
+        ],
+        "Coint_Vector": [
+            2.310353,
+            -2.801057
+        ],
+        "Beta": 1.2123935173542744,
+        "Alpha": -0.007491,
+        "Half_Life_Days": 92.53,
+        "multiple": [
+            10.0,
+            20000.0
+        ],
+        "exchange_a": "ICEEUSOFT",
+        "exchange_b": "CME"
+    }
+}

@@ -1,0 +1,86 @@
+Ticker,Description,Exchange,Exchange Code
+BSCA,CME Block Cheese,CME,
+UBTA,Unsalted Lactic Butter,Euronext,EOE
+WFPA,Sweet Whey Powder,Euronext,EOE
+SAAA,Raw Sugar,Moscow,RTS
+LMOA,Skim Milk Powder Strip,SGX,SGX
+COCA,Cocoa,Jakarta,JFX
+IABA,Arabica Coffee,Jakarta,JFX
+IRBA,Robusta Coffee,Jakarta,JFX
+OLEA,Palm Olein,Jakarta,JFX
+YCTA,Coffee C (Metric),ICE US,AC
+OMAA,Anhydrous Milk Fat,SGX,AMF
+APWA,Apple,Zhengzhou,AP
+KTDA,Butter,SGX,BTR
+QCA,Cocoa London,ICE EU,C
+UDAA,Butter Cash,CME,CB
+CCA,Cocoa,ICE US,CC
+JCIA,Jujube,Zhengzhou,CJ
+QCLA,Robusta Coffee,B3,CNL
+MDSA,Crude Palm Oil USD,CME,CPO
+CHEA,Cheese,CME,CSC
+DAA,Milk,CME,DC
+POCA,Coriander,NCDEX,DHANIYA
+DRWA,Dry Whey,CME,DY
+JJCA,Salmon,Euronext,ESF
+BUTA,Butter,EEX,FABT
+MKLA,Liquid Milk,EEX,FALM
+FEPA,Potato,EEX,FAPP
+FSPA,Skim Milk Powder,EEX,FASM
+FHYA,Whey Powder,EEX,FAWH
+KOA,Crude Palm Oil,Malaysia,FCPO
+FEDA,Crude Palm Oil East Malaysia,Malaysia,FEPO
+KGA,Palm Kernel Oil,Malaysia,FPKO
+FPOA,Palm Olein,Malaysia,FPOL
+CPBA,Crude Palm Oil USD,Malaysia,FUPO
+KVA,Milk Class IV,CME,GDK
+LEA,Nonfat Dry Milk,CME,GNF
+YRA,Groundnut,NCDEX,GROUNDNUT
+C2A,Guar Gum,NCDEX,GUARGUM5
+UDRA,Guarseed,NCDEX,GUARSEED10
+AXA,Arabica Coffee,B3,ICF
+YIPA,Palm Oil South Asia,CBOT,IPF
+DGA,Milk Mid Size,CME,JQ
+KCA,Coffee C,ICE US,KC
+KKPA,NZ Milk Price,SGX,MKP
+JOA,Orange Juice,ICE US,OJ
+PUOA,Palm Olein USD,CME,OPF
+MKBA,Palm Oil vs Gasoil Spread,CME,POG
+CFDA,Robusta Coffee,ICE EU,RC
+JEA,Red Beans,Osaka,REDB
+SBA,Sugar #11,ICE US,SB
+SFA,Sugar #16,ICE US,SF
+LMAA,Skim Milk Powder,SGX,SMP
+CBA,White Sugar,Zhengzhou,SR
+QWA,White Sugar,ICE EU,W
+OMRA,Whole Milk Powder,SGX,WMP
+DCEA,Egg,Dalian,jd
+PALA,Palm Olein,Dalian,p
+
+WOLA,Wool,JSE,
+VVA,Cotton,Zhengzhou,CF
+C7A,Cottonseed Oilcake,NCDEX,COCUDAKL
+OOTA,Cotton,NCDEX,COTTON
+AVYA,Cotton,MCX,COTTON
+CTA,Cotton No2,ICE US,CT
+QCYA,Cotton Yarn,Zhengzhou,CY
+SHAA,Kapas,NCDEX,KAPAS
+PFCA,Paraxylene Swap,SGX,PX
+
+DCSA,Corn Starch,Dalian,cs
+ACA,Corn,Dalian,c
+C A,Corn,CBOT,ZC
+CZTA,Corn TAS,CBOT,ZCT
+YWA,Maize Yellow,JSE,YMAZ
+YCA,Mini Corn,CBOT,XC
+WZA,Maize White,JSE,WMAZ
+QZCA,Micro Corn,CBOT,MZC
+CRDA,Corn Campinas,B3,CCM
+EPA,Maize,Euronext,EMA
+
+CL,Crude Oil WTI,NYMEX,CL
+HO,Heating Oil,NYMEX,HO
+NG,Natural Gas,NYMEX,NG
+RB,RBOB Gasoline,NYMEX,RB
+CO,Brent Crude ICE,ICE,CO
+XB,Gasoline Blendstock (RBOB),NYMEX,XB
