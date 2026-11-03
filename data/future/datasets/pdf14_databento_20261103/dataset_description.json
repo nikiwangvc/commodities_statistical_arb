@@ -1,0 +1,60 @@
+{
+  "title": "Blackbird PDF14 \u00e2\u20ac\u201d Databento dated-contract research dataset",
+  "provider": "Databento GLBX.MDP3 and IFUS.IMPACT",
+  "period": {
+    "start": "2023-01-01",
+    "end_inclusive": "2026-04-10"
+  },
+  "fields": {
+    "product_root": "Databento product root; DC maps to strategy symbol DA",
+    "instrument_id": "Venue instrument ID, used with root/dataset and observed metadata history",
+    "raw_symbol": "Actual dated outright security symbol, never an arbitrary generic alias",
+    "bar_interval_start_utc": "UTC daily-aggregate interval start, not time at which the close was known",
+    "bar_interval_end_utc": "Earliest interval boundary at which the full daily bar could be available; exact vendor release latency remains unverified",
+    "metadata_known_at": "max(definition ts_recv, ts_event); selected backward as-of interval end",
+    "delivery_month": "Parsed from dated symbol with expiration-year consistency checks; not assumed equal to expiration month",
+    "open_high_low_close": "Native vendor quotation scale, not converted, filled or adjusted",
+    "volume": "Raw vendor daily volume per publisher; no summation of on-market and off-market duplicate records",
+    "publisher_id": "Source publisher; IFUS 97 on-market candidate, 98 off-market",
+    "basic_research_eligible": "Observed as-of outright metadata, positive valid OHLC and nonnegative volume, not expired at interval start, and selected publisher",
+    "source_daily_file": "Relative raw source filename for traceability",
+    "bar_source_csv_row": "CSV record row, header counted as row1",
+    "metadata_source_csv_row": "Definition CSV record row, header counted as row1",
+    "ready_for_original_engine": "False: rolling, price-point monetary values and joint-session calendar remain explicit next-stage work"
+  },
+  "native_quote_units": {
+    "CB": "US cents/pound",
+    "CSC": "USD/pound",
+    "DC": "USD/hundredweight",
+    "CL": "USD/barrel",
+    "HO": "USD/gallon",
+    "ZO": "US cents/bushel",
+    "ZR": "USD/hundredweight",
+    "CC": "USD/metric tonne",
+    "CT": "US cents/pound",
+    "RS": "CAD/metric tonne"
+  },
+  "caveats": [
+    "OHLCV-1d represents electronic UTC dates, not official settlements or Bloomberg session bars.",
+    "Some source bars have off-market publisher duplicates or undefined/nonpositive OHLC; all originals remain intact, with ineligible rows excluded only from the eligible research view.",
+    "The definition join uses only observed revisions by bar interval end; exchange metadata correctness and all possible corporate/contract changes still need review.",
+    "Native contract quantity is not automatically the monetary PnL value of a one-point move; cents, dollars, pounds and hundredweights differ.",
+    "Existing GC/GC2 has Sunday UTC bars while grain daily calendars differ. Align sessions explicitly before cross-commodity testing.",
+    "FX diagnostic data is included for CAD/GBP translation; publication times and executable FX quotes are not verified.",
+    "TT and TT2 remain missing as priced trade bars; C was not purchased because PDF identity is unresolved.",
+    "No new strategy backtests or exact PDF performance replication are claimed."
+  ],
+  "source_documentation": [
+    "https://databento.com/docs/schemas/ohlcv",
+    "https://databento.com/docs/schemas/definition",
+    "https://databento.com/docs/datasets/ifus-impact"
+  ],
+  "files": {
+    "index": "dataset_index.csv",
+    "checksums": "UPLOAD_MANIFEST.json",
+    "raw": "data/future/raw/databento_pdf14/",
+    "research": "data/dated_contracts/",
+    "prior_corrected": "data/future/new_logic_prices/",
+    "auxiliary_fx": "data/fx/fred_fx_2022_to_20260410.csv"
+  }
+}

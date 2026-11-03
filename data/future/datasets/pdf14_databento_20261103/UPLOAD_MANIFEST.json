@@ -1,0 +1,289 @@
+{
+  "dataset_path": "data/future/datasets/pdf14_databento_20261103",
+  "provider": "Databento",
+  "raw_source_files": 20,
+  "definition_records": 325127,
+  "daily_ohlcv_records": 100589,
+  "files": [
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/README.md",
+      "relative_path": "README.md",
+      "bytes": 2778,
+      "git_blob_sha": "826d413058f16ad0ce4d11a6e89e6fd99cc0eec9",
+      "sha256": "8800ecd8a868b24290132e4dec74cb87fc197771a304f4250286a22febfe940c"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/dated_contracts/CB_dated.csv.gz",
+      "relative_path": "data/dated_contracts/CB_dated.csv.gz",
+      "bytes": 150733,
+      "git_blob_sha": "4d46b0fe7d4416bcd7200c4ef620d3140d4375c7",
+      "sha256": "094f9edd4a80aa9f9eb0165970421e3905c9652538cf6db6062bb5e0285e8489"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/dated_contracts/CC_dated.csv.gz",
+      "relative_path": "data/dated_contracts/CC_dated.csv.gz",
+      "bytes": 272742,
+      "git_blob_sha": "1c740d6ba597d4e497c4be32818c188ac7402003",
+      "sha256": "77c1eaf2a10c9bddf165787a2fb05bd86f75ef96f115da4c753fb0e3c45f6dd2"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/dated_contracts/CL_dated.csv.gz",
+      "relative_path": "data/dated_contracts/CL_dated.csv.gz",
+      "bytes": 496259,
+      "git_blob_sha": "d37959b35af3b92f4e9a68838837ee5d7d3985fe",
+      "sha256": "773f35bdbc63b2ad14b098cd7941ccd2b922b6b17446cd86abd577296a834d62"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/dated_contracts/CSC_dated.csv.gz",
+      "relative_path": "data/dated_contracts/CSC_dated.csv.gz",
+      "bytes": 182284,
+      "git_blob_sha": "5803f38fb9cf67afd1b96968d8547fb41e347f69",
+      "sha256": "db2901b78bb43c84f926a88a809b4f0afbc714a6403d6f3302d7c43468e8f683"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/dated_contracts/CT_dated.csv.gz",
+      "relative_path": "data/dated_contracts/CT_dated.csv.gz",
+      "bytes": 233877,
+      "git_blob_sha": "ddfee52f516aa4807c5f058b13cdb15cbd5799ef",
+      "sha256": "488e424e5177499c4be60ee54ae7be0a300d35b3d223d7fd7396b386d577d043"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/dated_contracts/DC_dated.csv.gz",
+      "relative_path": "data/dated_contracts/DC_dated.csv.gz",
+      "bytes": 200633,
+      "git_blob_sha": "68a7a1f712bb9a537c4257a9f9449187bd34a4c5",
+      "sha256": "78aaf204450cc17069e9794d7f2051d1fb0e3a8bb56cffab809ee9991e98a631"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/dated_contracts/HO_dated.csv.gz",
+      "relative_path": "data/dated_contracts/HO_dated.csv.gz",
+      "bytes": 399051,
+      "git_blob_sha": "a7af2f2c970029da86b7a21b775166fa83682c1d",
+      "sha256": "e3c452b594124a607d739abf32cd81abc9b4b2716d10c4ef38d8451fbce0bb3c"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/dated_contracts/RS_dated.csv.gz",
+      "relative_path": "data/dated_contracts/RS_dated.csv.gz",
+      "bytes": 209497,
+      "git_blob_sha": "ea52b56ad004de3cc08038c76fde3d0c4f3f45a5",
+      "sha256": "3e33c6564606958bc7866bab78f58035359aee17b04d60efcd3e50cebc0fc940"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/dated_contracts/ZO_dated.csv.gz",
+      "relative_path": "data/dated_contracts/ZO_dated.csv.gz",
+      "bytes": 58929,
+      "git_blob_sha": "602889a30e3d04dfe6347d868aee977a7741ed63",
+      "sha256": "fbf6931a636c66c77e510256972b4423d5edfc1a11623e9e7a4ba64a93ded27b"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/dated_contracts/ZR_dated.csv.gz",
+      "relative_path": "data/dated_contracts/ZR_dated.csv.gz",
+      "bytes": 64810,
+      "git_blob_sha": "b87b4ebc77fb82bb3f48998036769844835c5eb9",
+      "sha256": "05fb7cee6aa1a2e7f292045d747f48a2545f138de9fd951ec68d45ec18a0b705"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/dated_contracts/all_dated_contract_bars.csv.gz",
+      "relative_path": "data/dated_contracts/all_dated_contract_bars.csv.gz",
+      "bytes": 2263523,
+      "git_blob_sha": "c612246e0161e31d7880d2c6c3a50ea9ad593ecb",
+      "sha256": "40a757358664711672a22defa109441ecb38067a6581deed80708e5a01de0c46"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/dated_contracts/eligible_dated_contract_bars.csv.gz",
+      "relative_path": "data/dated_contracts/eligible_dated_contract_bars.csv.gz",
+      "bytes": 1982689,
+      "git_blob_sha": "866f1028685a9919b61009ac8e58fb0be0156e08",
+      "sha256": "5841d7778e4d07105eebb14d1ba02876c41187ffe2d05bfe52285c7383bf7c3e"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/new_logic_prices/GC2_corrected.csv",
+      "relative_path": "data/future/new_logic_prices/GC2_corrected.csv",
+      "bytes": 62932,
+      "git_blob_sha": "3fe733dae97adfbece718a12d183d88e0e1b6377",
+      "sha256": "1768987214754f291ba3aad4804d0b78527abb5f9492a8642ee1194cf876c070"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/new_logic_prices/GC_corrected.csv",
+      "relative_path": "data/future/new_logic_prices/GC_corrected.csv",
+      "bytes": 65092,
+      "git_blob_sha": "f32dd9f171f9ee53840c68431a6fc1883e68e240",
+      "sha256": "5d74b67796628afae9eb51553201f1441e54519df22971f6fed0eb1deebd27fe"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/new_logic_prices/ZS_corrected.csv",
+      "relative_path": "data/future/new_logic_prices/ZS_corrected.csv",
+      "bytes": 53481,
+      "git_blob_sha": "51d47127f81e58edc7467bbb0a35d9f450d2b036",
+      "sha256": "6719925c8c9c1ef85f57b1e870292351713d76bc3aa54cfe3b950bc33e1c702c"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/new_logic_prices/ZW_corrected.csv",
+      "relative_path": "data/future/new_logic_prices/ZW_corrected.csv",
+      "bytes": 50056,
+      "git_blob_sha": "34aab433c20c5ad9c9d2cb71afe4f578c95cb180",
+      "sha256": "503da2100b142ed09070f001adb5f03b8edf3e5d5a9babced58e95fcd33627fc"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/raw/databento_pdf14/CB/definition_3028562f9b6f4bf1.csv.gz",
+      "relative_path": "data/future/raw/databento_pdf14/CB/definition_3028562f9b6f4bf1.csv.gz",
+      "bytes": 422046,
+      "git_blob_sha": "d8cde1f3ec92733e32acd82c51cc9bda7b4a0167",
+      "sha256": "caec3835ca3133b6d0f2788b65bdd8191b500ab69e1c54c5b0efee07530c7a18"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/raw/databento_pdf14/CB/ohlcv-1d_44eb122bcc156a94.csv.gz",
+      "relative_path": "data/future/raw/databento_pdf14/CB/ohlcv-1d_44eb122bcc156a94.csv.gz",
+      "bytes": 120410,
+      "git_blob_sha": "8490c5fc98a665888ae72269a4378022e19d3581",
+      "sha256": "7cf8ff6fdf0e97cbfd7816b5caab37ea1b0c146b67c355a4187c22bd32f4d6b2"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/raw/databento_pdf14/CC/definition_318c31e53eb1e6b5.csv.gz",
+      "relative_path": "data/future/raw/databento_pdf14/CC/definition_318c31e53eb1e6b5.csv.gz",
+      "bytes": 125834,
+      "git_blob_sha": "af2bae62a1da59b6e8a1248a02f32e1b9c5a1071",
+      "sha256": "46c67cacbfbe4e7b645b785299fec662040639f8b73bfd45dbb52a7b72b372e1"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/raw/databento_pdf14/CC/ohlcv-1d_f0fdccd89929a960.csv.gz",
+      "relative_path": "data/future/raw/databento_pdf14/CC/ohlcv-1d_f0fdccd89929a960.csv.gz",
+      "bytes": 220720,
+      "git_blob_sha": "a812293f2a8f8f283c6e61da2b29feb861a4b91c",
+      "sha256": "0824cdc580536bb1608d42ef55056a8fd18b4a18b875179c3886f44c819838f6"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/raw/databento_pdf14/CL/definition_5b5eb7555305d81f.csv.gz",
+      "relative_path": "data/future/raw/databento_pdf14/CL/definition_5b5eb7555305d81f.csv.gz",
+      "bytes": 4091337,
+      "git_blob_sha": "5c7d6d0072d809c50d9545ae9047bc7ecea70e0b",
+      "sha256": "a8547fde1eb68f51f8b2032564568013e59bd9e80260dd1236b7ff04a6cd27ee"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/raw/databento_pdf14/CL/ohlcv-1d_a5504ada4a399f28.csv.gz",
+      "relative_path": "data/future/raw/databento_pdf14/CL/ohlcv-1d_a5504ada4a399f28.csv.gz",
+      "bytes": 397813,
+      "git_blob_sha": "4595b11ae579f85c63f74f9f825bcd56489342ee",
+      "sha256": "b8abc1c5e8ce163e668d2c5980f629281b47ab173ceacb90d73d3d78908262bb"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/raw/databento_pdf14/CSC/definition_457652e6589be5aa.csv.gz",
+      "relative_path": "data/future/raw/databento_pdf14/CSC/definition_457652e6589be5aa.csv.gz",
+      "bytes": 422994,
+      "git_blob_sha": "30650298ce1f9e5e4f791a3e6f9216a73e3efea2",
+      "sha256": "7c725867cdda9ab59cce35d1348f2a6c78a7ea6fb3517d039eb7c0e6e1a22c24"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/raw/databento_pdf14/CSC/ohlcv-1d_3162c36b62d0ad06.csv.gz",
+      "relative_path": "data/future/raw/databento_pdf14/CSC/ohlcv-1d_3162c36b62d0ad06.csv.gz",
+      "bytes": 145691,
+      "git_blob_sha": "6e7fc2fe9007378b66699512efc7c3fee5b693c1",
+      "sha256": "ff3d61fe4b6594a593512ba99ae6f1b7550fe008869f9ae603e205b4fa219ecb"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/raw/databento_pdf14/CT/definition_cb718ba9226ebd4d.csv.gz",
+      "relative_path": "data/future/raw/databento_pdf14/CT/definition_cb718ba9226ebd4d.csv.gz",
+      "bytes": 460479,
+      "git_blob_sha": "3b7c49d908cb83c0e925f57de64d50c42c5c2acf",
+      "sha256": "c0dacd5b6d7f823f0c54ae20c989119f7ccd8720321d0e050f54a0d4f35c3ffd"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/raw/databento_pdf14/CT/ohlcv-1d_203979fcd4bc20f8.csv.gz",
+      "relative_path": "data/future/raw/databento_pdf14/CT/ohlcv-1d_203979fcd4bc20f8.csv.gz",
+      "bytes": 204115,
+      "git_blob_sha": "2912ee7d425032cdca7e9acf583944dbeef5e4f3",
+      "sha256": "646bee4a1e0923cb961bb1d4497a7a5cc036bc17e5e4c7f3678c52fdaa130f4e"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/raw/databento_pdf14/DC/definition_bf3e51e0d0139f88.csv.gz",
+      "relative_path": "data/future/raw/databento_pdf14/DC/definition_bf3e51e0d0139f88.csv.gz",
+      "bytes": 420475,
+      "git_blob_sha": "97e16a7872c0c0ac4bbd900eff2536d2c940711d",
+      "sha256": "511d28ac202ad17ec19213dad4be314f8a22274ea15df0d06145c6b54245d77f"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/raw/databento_pdf14/DC/ohlcv-1d_2ae808754d3e4fcc.csv.gz",
+      "relative_path": "data/future/raw/databento_pdf14/DC/ohlcv-1d_2ae808754d3e4fcc.csv.gz",
+      "bytes": 163656,
+      "git_blob_sha": "5c7e3237ec5b88462803378f140515287e53dbc0",
+      "sha256": "ff63c7a823ae13ba185c6ceb85db91acb9057a21aec4bae65881fb21d6d64135"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/raw/databento_pdf14/HO/definition_d6b161c529bd2054.csv.gz",
+      "relative_path": "data/future/raw/databento_pdf14/HO/definition_d6b161c529bd2054.csv.gz",
+      "bytes": 760318,
+      "git_blob_sha": "9612d7de6553b2aaf041fb127fa4a2928d55c0d3",
+      "sha256": "6fe449dc4da9aa06037b8cefb1772a9201855e64e6361d40a3d8b73a998ce15b"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/raw/databento_pdf14/HO/ohlcv-1d_17050ff459a39204.csv.gz",
+      "relative_path": "data/future/raw/databento_pdf14/HO/ohlcv-1d_17050ff459a39204.csv.gz",
+      "bytes": 316679,
+      "git_blob_sha": "fa3f438d692d5fcacfc6e2a4cd95ecf42f44ad8f",
+      "sha256": "e10808254e62c1686ecbb41b0ba92f79a3b9711887447924a89b7d64013b1c3c"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/raw/databento_pdf14/RS/definition_bf33bd780dc04435.csv.gz",
+      "relative_path": "data/future/raw/databento_pdf14/RS/definition_bf33bd780dc04435.csv.gz",
+      "bytes": 275994,
+      "git_blob_sha": "0fafc4d5fa4fe35fc63337b91114f0764c7e386c",
+      "sha256": "7b1da70b0254fc074889f0883a65689ae6d201c66a298c91d25cd6afc64b782e"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/raw/databento_pdf14/RS/ohlcv-1d_7f5b35edd23de206.csv.gz",
+      "relative_path": "data/future/raw/databento_pdf14/RS/ohlcv-1d_7f5b35edd23de206.csv.gz",
+      "bytes": 176050,
+      "git_blob_sha": "1958d275640dd40fecdc00dc9f98e62d1c6990f0",
+      "sha256": "90a077d99db7bb99e4ba383802232621adc1a167b636e4ea16625885eb4b2754"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/raw/databento_pdf14/ZO/definition_23a3354f555a93d6.csv.gz",
+      "relative_path": "data/future/raw/databento_pdf14/ZO/definition_23a3354f555a93d6.csv.gz",
+      "bytes": 182793,
+      "git_blob_sha": "9be352f1e9ca17b2cda66dbc657774e194658526",
+      "sha256": "8eb85ea9bfdbbec3c9bba874753e74dae076b37dada1a05c73897b3f11d3080a"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/raw/databento_pdf14/ZO/ohlcv-1d_4346f92b96a93969.csv.gz",
+      "relative_path": "data/future/raw/databento_pdf14/ZO/ohlcv-1d_4346f92b96a93969.csv.gz",
+      "bytes": 43800,
+      "git_blob_sha": "117fd75404ce1aefb2cb301a1f12156d64f1fc51",
+      "sha256": "5dfe846bfcc734341717d20dd994ac6b8cb143ff02e07f19f56887ffc04b4cb3"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/raw/databento_pdf14/ZR/definition_ba38c3bda06988ad.csv.gz",
+      "relative_path": "data/future/raw/databento_pdf14/ZR/definition_ba38c3bda06988ad.csv.gz",
+      "bytes": 115185,
+      "git_blob_sha": "449bcbf4e79e0b224c0df1d0883fa9d739b0e76b",
+      "sha256": "43771762cacda28f20f43a8a0523cbea381f5047849ce18a4aa04f09fdfcfc65"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/future/raw/databento_pdf14/ZR/ohlcv-1d_b4b8e1a5d777a639.csv.gz",
+      "relative_path": "data/future/raw/databento_pdf14/ZR/ohlcv-1d_b4b8e1a5d777a639.csv.gz",
+      "bytes": 53583,
+      "git_blob_sha": "0e839a39b7216dec57cad113f944d42c5c62729f",
+      "sha256": "830d1f4b86408a3c3e5008829052642e5480128d695e72e88e65fe53948a2e3b"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/data/fx/fred_fx_2022_to_20260410.csv",
+      "relative_path": "data/fx/fred_fx_2022_to_20260410.csv",
+      "bytes": 28226,
+      "git_blob_sha": "0f72f5e1ad2297e6221b81a19fb2c9bec7167555",
+      "sha256": "00ca6b8c4b9dac21dbbc0226a9cb43a76925824013b767a1052affbb7a652415"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/dataset_description.json",
+      "relative_path": "dataset_description.json",
+      "bytes": 3762,
+      "git_blob_sha": "9289bea77316a8e0f0174e1b9bf1c0e939c3fd23",
+      "sha256": "1dccd07ecdbe2a72626567e0f9215747df6a2c89f4d3c8f27226df9a40358ad5"
+    },
+    {
+      "path": "data/future/datasets/pdf14_databento_20261103/dataset_index.csv",
+      "relative_path": "dataset_index.csv",
+      "bytes": 2681,
+      "git_blob_sha": "f20df526e9268a5c687f465812618bb3004eee98",
+      "sha256": "d3af1d9a441818938a0415038c6a305f80c9f2a0c8f848bd6351ed7dd5824987"
+    }
+  ]
+}
