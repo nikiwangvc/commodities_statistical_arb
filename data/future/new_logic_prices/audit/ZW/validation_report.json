@@ -1,0 +1,94 @@
+{
+  "all_checks_passed": true,
+  "rows": 820,
+  "start": "2023-01-04",
+  "end": "2026-04-10",
+  "source_contracts": 17,
+  "changes_including_initialization": 17,
+  "excluded_source_dates": 1,
+  "price_units": {
+    "native_price_unit": "US cents per bushel",
+    "contract_quantity": 5000,
+    "native_tick_size": 0.25,
+    "usd_tick_value": 12.5,
+    "usd_point_value": 50.0,
+    "source": "https://www.cmegroup.com/education/brochures-and-handbooks/wheat-futures-and-options",
+    "configured_multiplier": 5000,
+    "price_conversion_applied": false,
+    "configured_multiplier_matches_native_usd_point_value": false
+  },
+  "warnings": [
+    "Original multiplier does not match USD value per native price point. Original configuration is preserved; separate P&L validation is required."
+  ],
+  "coverage": {
+    "requested_start": "2023-01-01",
+    "requested_end": "2026-04-10",
+    "usable_source_dates": 821,
+    "last_usable_source_date": "2026-04-10",
+    "source_dates_excluded_by_reason": {
+      "no_eligible_contract_with_prior_history": 1
+    },
+    "source_records_excluded_by_reason": {},
+    "daily_coverage_requires_review": false,
+    "calendar_completeness_verified": false,
+    "source_trading_dates_excluded": [
+      "2023-01-03"
+    ],
+    "observed_weekday_gaps_in_source": [
+      "2023-01-02",
+      "2023-01-16",
+      "2023-02-20",
+      "2023-04-07",
+      "2023-05-29",
+      "2023-06-19",
+      "2023-07-04",
+      "2023-09-04",
+      "2023-11-23",
+      "2023-12-25",
+      "2024-01-01",
+      "2024-01-15",
+      "2024-02-19",
+      "2024-03-29",
+      "2024-05-27",
+      "2024-06-19",
+      "2024-07-04",
+      "2024-09-02",
+      "2024-11-28",
+      "2024-12-25",
+      "2025-01-01",
+      "2025-01-20",
+      "2025-02-17",
+      "2025-04-18",
+      "2025-05-26",
+      "2025-06-19",
+      "2025-07-04",
+      "2025-09-01",
+      "2025-11-27",
+      "2025-12-25",
+      "2026-01-01",
+      "2026-01-19",
+      "2026-02-16",
+      "2026-04-03"
+    ],
+    "weekday_gap_note": "Includes holidays/nontrading dates; not classified as missing data without an exchange calendar.",
+    "no_prices_filled": true,
+    "full_definition_history": true
+  },
+  "prefix_tests": [
+    {
+      "cutoff": "2023-11-20",
+      "exact_prefix_match": true
+    },
+    {
+      "cutoff": "2024-06-30",
+      "exact_prefix_match": true
+    },
+    {
+      "cutoff": "2025-12-31",
+      "exact_prefix_match": true
+    }
+  ],
+  "definition_records_read": 12910,
+  "raw_parent_price_records": 6905,
+  "original_baseline_run": false
+}

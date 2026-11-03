@@ -1,0 +1,20 @@
+{
+  "assets": ["ZS", "ZW"],
+  "multipliers": [50.0, 50.0],
+  "evaluation_start": "2023-11-20",
+  "evaluation_end": "2026-04-10",
+  "initial_reference_capital": 10000000.0,
+  "parameter_overrides": {"johansen_filter": true, "risk_pct": 0.05},
+  "reported_reference": {"total_return": 0.126, "sharpe": 1.22, "max_drawdown": -0.025, "completed_spread_trades": 4, "win_rate": 1.0},
+  "capital_interpretation": "A $10m reference portfolio with only ZS/ZW active; other sleeves remain inactive cash. Risk uses 5% of current total account NAV, not a guessed pair allocation. The original portfolio NAV path and pair-return denominator are unavailable.",
+  "calendar": "Use unchanged observed paired UTC dates. Neither file contains weekend rows. No interpolation or holiday observations are added to force the report's 612-day count.",
+  "warmup": "199 pre-evaluation observations. Native estimation includes the first completed evaluation bar as its 200th observation; subsequent scheduled boundaries are every 50 observations. Preserve original deferral while a position is open.",
+  "execution": "UTC source day D is published at D+1 midnight. Freeze orders at a synchronized completed-pair signal; submit after both books update at the next available paired completed close. Native matching and accounting only. Expire unsubmitted end-of-sample intents; do not force same-observation terminal exits. Mark remaining native positions to the final completed close.",
+  "risk_formula": "Preserve native notional_a=min(NAV*0.05/((4-2)*sigma),100000000), beta-weight leg B, divide by price*50, round to whole contracts. This is an approximate fixed-threshold stop-risk target, not a guarantee of a 5% realized loss.",
+  "missing_pair_settings": ["ZS/ZW pair record, original hedge vector, alpha and half-life", "Pair-specific overrides and exact report revision of strategy/configuration", "Exit threshold and half-life filter settings in the performance report", "Johansen confidence level and deterministic/lag choices in the performance report", "Exact original data archive, roll algorithm and trading-calendar observations", "Original portfolio NAV path, pair return denominator and 6% monthly portfolio gate implementation", "Exact original fill, financing and effective slippage implementation"],
+  "assumptions": ["Use unchanged shared futures settings for details absent from the report: entry 2, exit 0.5, stop 4, 40 calendar-day holding limit, Johansen 95%, enabled 20-observation half-life filter with 15-day maximum", "No static hedge vector is invented: the existing native engine re-estimates from each observed 200-bar window; its coint_vec argument is unused", "Retain native signal crossover, current-completed-bar estimation and in-position update deferrals", "Retain original $2 per contract-side commission and configured 0.003 slippage implementation; measure actual application", "No new portfolio circuit breaker, financing, margin allocation, roll-execution or slippage rules", "Forward-ratio-adjusted continuous prices are synthetic research prices; P&L is not actual dated-contract roll P&L", "Daily publication latency and source revisions are not modeled"],
+  "backtest_runs": 1,
+  "parameter_search": false,
+  "broker_connections": false,
+  "data_downloads": false
+}

@@ -1,0 +1,26 @@
+{
+  "root": "ZW",
+  "request": {
+    "dataset": "GLBX.MDP3",
+    "symbols": "ZWH2,ZWK2,ZWN2,ZWU2,ZWZ2,ZWH3,ZWK3,ZWN3,ZWU3,ZWZ3,ZWH4,ZWK4,ZWN4,ZWU4,ZWZ4,ZWH5,ZWK5,ZWN5,ZWU5,ZWZ5,ZWH6,ZWK6,ZWN6,ZWU6,ZWZ6,ZWH7,ZWK7,ZWN7,ZWU7,ZWZ7",
+    "stype_in": "raw_symbol",
+    "start": "2023-01-01T00:00:00Z",
+    "end": "2026-04-11T00:00:00Z"
+  },
+  "source_sha256": {
+    "definition": "59a35c7af11ae867f93565d65cc355b5628e778f836c6fde09143c2ea726c1f7",
+    "ohlcv-1d": "553d9320180a95bc171c3d46577afc6d632e83994e0611a494796c0cb05df50f"
+  },
+  "builder_sha256": "65b9fd1e56e3ef19930e6e2bb84a086ea57cc8cced8c8d40c4354be568dd18bd",
+  "shared_gold_helpers_sha256": "3261afafb54fd05891cd291f1cb9b077a928b917adf6d41fced6d00f841f9795",
+  "original_baseline_run": false,
+  "roll_days": 5,
+  "volume_window_days": 60,
+  "max_anchor_age_days": 7,
+  "ice_on_exchange_only": false,
+  "missing_activation_policy": "reject",
+  "pandas_version": "2.3.3",
+  "numpy_version": "2.5.4",
+  "backtest_run": false,
+  "quoted_source_cost_usd": 0.079052187502
+}

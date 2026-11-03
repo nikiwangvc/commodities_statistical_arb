@@ -1,0 +1,78 @@
+{
+  "version": 3,
+  "quoted_at_utc": "2026-11-03T01:37:07.843850+00:00",
+  "symbols": [
+    "ZS",
+    "ZW"
+  ],
+  "tasks": [
+    {
+      "symbol": "ZS",
+      "request": {
+        "dataset": "GLBX.MDP3",
+        "symbols": "ZSF2,ZSH2,ZSK2,ZSN2,ZSQ2,ZSU2,ZSX2,ZSF3,ZSH3,ZSK3,ZSN3,ZSQ3,ZSU3,ZSX3,ZSF4,ZSH4,ZSK4,ZSN4,ZSQ4,ZSU4,ZSX4,ZSF5,ZSH5,ZSK5,ZSN5,ZSQ5,ZSU5,ZSX5,ZSF6,ZSH6,ZSK6,ZSN6,ZSQ6,ZSU6,ZSX6,ZSF7,ZSH7,ZSK7,ZSN7,ZSQ7,ZSU7,ZSX7",
+        "stype_in": "raw_symbol",
+        "start": "2023-01-01T00:00:00Z",
+        "end": "2026-04-11T00:00:00Z",
+        "schema": "definition"
+      },
+      "cost_usd": 0.015961106867,
+      "record_count": 19387,
+      "cached": false
+    },
+    {
+      "symbol": "ZS",
+      "request": {
+        "dataset": "GLBX.MDP3",
+        "symbols": "ZSF2,ZSH2,ZSK2,ZSN2,ZSQ2,ZSU2,ZSX2,ZSF3,ZSH3,ZSK3,ZSN3,ZSQ3,ZSU3,ZSX3,ZSF4,ZSH4,ZSK4,ZSN4,ZSQ4,ZSU4,ZSX4,ZSF5,ZSH5,ZSK5,ZSN5,ZSQ5,ZSU5,ZSX5,ZSF6,ZSH6,ZSK6,ZSN6,ZSQ6,ZSU6,ZSX6,ZSF7,ZSH7,ZSK7,ZSN7,ZSQ7,ZSU7,ZSX7",
+        "stype_in": "raw_symbol",
+        "start": "2023-01-01T00:00:00Z",
+        "end": "2026-04-11T00:00:00Z",
+        "schema": "ohlcv-1d"
+      },
+      "cost_usd": 0.096773952246,
+      "record_count": 9766,
+      "cached": false
+    },
+    {
+      "symbol": "ZW",
+      "request": {
+        "dataset": "GLBX.MDP3",
+        "symbols": "ZWH2,ZWK2,ZWN2,ZWU2,ZWZ2,ZWH3,ZWK3,ZWN3,ZWU3,ZWZ3,ZWH4,ZWK4,ZWN4,ZWU4,ZWZ4,ZWH5,ZWK5,ZWN5,ZWU5,ZWZ5,ZWH6,ZWK6,ZWN6,ZWU6,ZWZ6,ZWH7,ZWK7,ZWN7,ZWU7,ZWZ7",
+        "stype_in": "raw_symbol",
+        "start": "2023-01-01T00:00:00Z",
+        "end": "2026-04-11T00:00:00Z",
+        "schema": "definition"
+      },
+      "cost_usd": 0.010628663003,
+      "record_count": 12910,
+      "cached": false
+    },
+    {
+      "symbol": "ZW",
+      "request": {
+        "dataset": "GLBX.MDP3",
+        "symbols": "ZWH2,ZWK2,ZWN2,ZWU2,ZWZ2,ZWH3,ZWK3,ZWN3,ZWU3,ZWZ3,ZWH4,ZWK4,ZWN4,ZWU4,ZWZ4,ZWH5,ZWK5,ZWN5,ZWU5,ZWZ5,ZWH6,ZWK6,ZWN6,ZWU6,ZWZ6,ZWH7,ZWK7,ZWN7,ZWU7,ZWZ7",
+        "stype_in": "raw_symbol",
+        "start": "2023-01-01T00:00:00Z",
+        "end": "2026-04-11T00:00:00Z",
+        "schema": "ohlcv-1d"
+      },
+      "cost_usd": 0.068423524499,
+      "record_count": 6905,
+      "cached": false
+    }
+  ],
+  "reused_sources": [],
+  "incremental_estimate_usd": 0.191787246615,
+  "empty_requests": [],
+  "market_data_downloaded_by_this_quote": false,
+  "max_concurrent_requests": 2,
+  "method": "ZS/ZW: full-period standard dated-outright bars and definitions (2022-2027 maturities). Other products: parent prices and yearly definition snapshots.",
+  "limitations": [
+    "Counts do not guarantee usable outright/front-contract coverage.",
+    "Snapshot coverage and metadata timing must pass offline validation.",
+    "Intermediate contract-definition revisions are not audited by snapshots.",
+    "Estimate is usage pricing; actual account credit/cash charges are unverified."
+  ]
+}

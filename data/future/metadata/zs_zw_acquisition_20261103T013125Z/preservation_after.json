@@ -1,0 +1,16 @@
+{
+  "protected_files_verified": 621,
+  "changed_protected_files": [],
+  "authorized_modified_files": [
+    "scripts/build_databento_commodity_csv.py",
+    "scripts/download_databento_commodities.py"
+  ],
+  "quoted_cost_usd": {
+    "ZS": 0.112735059113,
+    "ZW": 0.079052187502
+  },
+  "combined_quoted_usd": 0.191787246615,
+  "cap_usd": 0.25,
+  "backtest_run": false,
+  "broker_connected": false
+}

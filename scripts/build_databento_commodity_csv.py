@@ -38,11 +38,18 @@ PRICE_UNITS = {
     "ZM": {"native_price_unit": "US dollars per short ton", "contract_quantity": 100,
            "native_tick_size": 0.1, "usd_tick_value": 10.0, "usd_point_value": 100.0,
            "source": "https://www.cmegroup.com/markets/agriculture/oilseeds/soybean-meal/specs"},
+    "ZS": {"native_price_unit": "US cents per bushel", "contract_quantity": 5000,
+           "native_tick_size": 0.25, "usd_tick_value": 12.5, "usd_point_value": 50.0,
+           "source": "https://www.cmegroup.com/markets/agriculture/oilseeds/soybean/specs"},
+    "ZW": {"native_price_unit": "US cents per bushel", "contract_quantity": 5000,
+           "native_tick_size": 0.25, "usd_tick_value": 12.5, "usd_point_value": 50.0,
+           "source": "https://www.cmegroup.com/education/brochures-and-handbooks/wheat-futures-and-options"},
     "SF": {"native_price_unit": "US cents per pound", "contract_quantity": 112000,
            "native_tick_size": 0.01, "usd_tick_value": 11.20, "usd_point_value": 1120.0,
            "source": "https://www.ice.com/products/914/Sugar-No-16-Futures"},
 }
-DELIVERY_MONTHS = {"KE": [3,5,7,9,12], "ZM": [1,3,5,7,8,9,10,12], "SF": [1,3,5,7,9,11]}
+DELIVERY_MONTHS = {"KE": [3,5,7,9,12], "ZM": [1,3,5,7,8,9,10,12], "SF": [1,3,5,7,9,11],
+                   "ZS": [1,3,5,7,8,9,11], "ZW": [3,5,7,9,12]}
 
 
 def contract_month(symbol, raw_symbol, expiration):
@@ -62,7 +69,10 @@ def contract_month(symbol, raw_symbol, expiration):
         year = utc(expiration).year
         if not str(year).endswith(match[2]):
             raise ValueError("Contract symbol year disagrees with its expiration.")
-    return year, "FGHJKMNQUVXZ".index(match[1]) + 1
+    month = "FGHJKMNQUVXZ".index(match[1]) + 1
+    if symbol in {"ZS", "ZW"} and month not in DELIVERY_MONTHS[symbol]:
+        return None
+    return year, month
 
 
 def definitions(path, symbol):
@@ -85,6 +95,9 @@ def definitions(path, symbol):
             if symbol == "SF" and (row["exchange"] != "IFUS" or row["unit_of_measure"] != "lb"
                                    or float(row["unit_of_measure_qty"]) != 112000):
                 raise ValueError("Unexpected SF exchange, unit or contract size.")
+            if symbol in {"ZS", "ZW"} and (row["exchange"] != "XCBT" or row["unit_of_measure"] != "BU"
+                                           or float(row["unit_of_measure_qty"]) != 5000):
+                raise ValueError("Unexpected CBOT grain exchange, unit or contract size.")
             iid = row["instrument_id"]
             signature = tuple(row[f] for f in fields)
             if iid in signatures and signatures[iid] != signature:
@@ -371,7 +384,7 @@ def original_baseline(catalog, bars):
 
 NOTES = """# Commodity source preservation and method comparison
 
-Raw Databento downloads (contract definitions and parent OHLCV-1d requests)
+Raw Databento downloads (contract definitions and OHLCV-1d requests)
 are kept, unchanged, in data/future/raw/databento_commodities/{symbol}/, together
 with requests, quoted costs and compressed-file checksums in receipt.json.
 Price requests include all dated contracts and listed spreads. Definitions are
@@ -496,7 +509,7 @@ def main():
             paths[schema] = path
             protected[record["path"]] = record["sha256_compressed"]
         catalog, details, count = definitions(paths["definition"], symbol)
-        if "source_snapshots" in receipt["downloads"]["definition"]:
+        if "source_snapshots" in receipt["downloads"]["definition"] or symbol in {"ZS", "ZW"}:
             validate_snapshot_catalog(symbol, catalog, details)
         bars, price_count, rejected = load_commodity_bars(paths["ohlcv-1d"], catalog, symbol)
         units = {**PRICE_UNITS[symbol], "configured_multiplier":universe[symbol]["multiplier"],
@@ -523,6 +536,17 @@ def main():
             "daily_coverage_requires_review":not missing.empty,
             "calendar_completeness_verified":False,
         }
+        if symbol in {"ZS", "ZW"}:
+            source_dates = set(bars.date.dt.strftime("%Y-%m-%d"))
+            output_dates = set(result["mapping"].date)
+            weekdays = set(pd.date_range(START, END, freq="B").strftime("%Y-%m-%d"))
+            report["coverage"].update(
+                source_trading_dates_excluded=sorted(source_dates-output_dates),
+                observed_weekday_gaps_in_source=sorted(weekdays-source_dates),
+                weekday_gap_note="Includes holidays/nontrading dates; not classified as missing data without an exchange calendar.",
+                no_prices_filled=True,
+                full_definition_history=True,
+            )
         if not missing.empty:
             report["warnings"].append("Partial trade-based series: missing selected-contract bars or recent roll anchors. Not a complete daily backtest input; no missing prices were filled.")
         if symbol == "SF":
@@ -582,6 +606,36 @@ def main():
 
 
 class FrontTests(unittest.TestCase):
+    def test_zs_zw_contract_months_and_quote_units(self):
+        self.assertEqual(contract_month("ZS", "ZSX5", "2025-11-14"), (2025, 11))
+        self.assertEqual(contract_month("ZW", "ZWH5", "2025-03-14"), (2025, 3))
+        for symbol, invalid in (("ZS", "ZSZ5"), ("ZW", "ZWQ5")):
+            self.assertIsNone(contract_month(symbol, invalid, "2025-12-14"))
+            self.assertIsNone(contract_month(symbol, "ZSX5-ZSH6", "2025-11-14"))
+            self.assertEqual(PRICE_UNITS[symbol]["usd_point_value"], 50)
+            self.assertEqual(PRICE_UNITS[symbol]["usd_tick_value"], 12.5)
+            self.assertEqual(PRICE_UNITS[symbol]["native_tick_size"], 0.25)
+
+    def test_zs_zw_definition_contract_size_and_asof_validation(self):
+        row = dict(ts_recv="2023-01-01", ts_event="2023-01-01", instrument_class="F",
+                   raw_symbol="ZSX5", expiration="2025-11-14", activation="2022-01-01",
+                   exchange="XCBT", currency="USD", unit_of_measure="BU", unit_of_measure_qty="5000",
+                   min_price_increment="0.25", display_factor="1", security_update_action="A", instrument_id="1")
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/"grain_definitions.csv.gz"
+            def save(record):
+                with gzip.open(path, "wt", newline="") as out:
+                    writer=csv.DictWriter(out,fieldnames=list(record));writer.writeheader();writer.writerow(record)
+            for symbol, name, expiry in (("ZS", "ZSX5", "2025-11-14"), ("ZW", "ZWH5", "2025-03-14")):
+                record=dict(row, raw_symbol=name, expiration=expiry)
+                save(record)
+                catalog, _, _ = definitions(path, symbol)
+                self.assertEqual(catalog["1"].known_at, utc("2023-01-01"))
+                for invalid in (dict(record, unit_of_measure_qty="1000"), dict(record, exchange="XNYM"),
+                                dict(record, unit_of_measure="lb"), dict(record, activation="")):
+                    save(invalid)
+                    with self.assertRaises(ValueError): definitions(path, symbol)
+
     def test_ice_metadata_uses_observed_time_when_activation_is_absent(self):
         row = dict(instrument_id="1", raw_symbol="SF  FMH0025!", instrument_class="F",
                    expiration="2025-02-10", activation="", exchange="IFUS", currency="USX",

@@ -1,0 +1,32 @@
+{
+  "preexisting_files_verified": 667,
+  "preexisting_changes": [],
+  "frozen_execution_and_config_unchanged": true,
+  "native_artifact_sha256": {
+    "native/timing_fills.csv": "f50d8dafd33ad69f30f86d8709372f35108a912ae57b599b07b3d750f54da342",
+    "native/nt_fills.csv": "5b13f2f70d336e19b36b2a178095c1f4f06eaecebb7836f24e6f90375d8cb132",
+    "native/timing_decisions.csv": "01bc0d25c17992276c09db431db6b00df755a25b8dcdd227664c0926a0b558f7",
+    "native/timeseries.csv": "c54459bc38c0d6085fa536d63ca3a2318e659cf1d5a683c43d763773d3cecbf5",
+    "native/sizing_audit.csv": "68dcdd38df03787deb51a377e2fd5e861b5eeac45208a454f9fae18642ab1b1d",
+    "native/metrics.csv": "009a80a2895af4fa29a06df5ddfb9fb6c6eb4bd29cda204ec479393ceeb6b734",
+    "native/timing_signals.csv": "4dbe645e4a8ff0ad2804b17ef1d7b19150041b1edc693a89522481befe73b8f7",
+    "native/timing_unsubmitted_at_end.csv": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+    "native/trades.csv": "4aad79b8a5247828f139dacd38b44f61577f35038b4f1dfff90f4cba0b279a2b",
+    "native/ZSZW_wfa.png": "c74460d773e7ab53133605374e3f9172f9d6f8ff2245e5c46a99b2f2cb9da8ac",
+    "native/estimation_audit.csv": "1484541f3dae4fff1ac6b482dc95ddfa463b7db7538cd8c1c8a24e326a970ea9",
+    "native/nt_account.csv": "e83e0bdc84cfed9f11ae9973442fd97e1ceba5582efa563042ccfd9e124ef864",
+    "native/nt_positions.csv": "1fb1b5db5eddd6d6deb6a56b02725d22406537259d4e958a8a96ef368e04daeb",
+    "native/timing_counts.json": "045092ff4b3702d07227137ccf486c693d3a9990919f3912355ec6026a3c07fb",
+    "native/returned_metrics.json": "82e7121716ea306a6dc40e2e37578fd10bfe6bd69fe98d556aa8c5ddd4266afd",
+    "native/signals.json": "809f176a135708b241b1c6d5e3fa5afcb189ab5cbdb4196c05888dae300953db",
+    "native/model_window_records.json": "607c078b0de7b2e8059320a7a6dde45e26754ae73419e0f793812d6db4d59980"
+  },
+  "next_observation_fill_checks_passed": true,
+  "backtest_runs": 1,
+  "additional_backtests_for_diagnostics": 0,
+  "johansen_complex_warning_imaginary_components_all_zero": true,
+  "model_diagnostics_agree_with_saved_gate": true,
+  "native_book_tick_deviation_cost_usd": 0.04560000055562341,
+  "all_599_daily_equities_and_gross_exposures_reconciled": true,
+  "max_daily_fill_identity_residual_usd": 0.014399997889995575
+}

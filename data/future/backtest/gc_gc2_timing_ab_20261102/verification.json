@@ -1,0 +1,23 @@
+{
+  "exactly_two_experiments": true,
+  "A_reused": true,
+  "B_native_engine_runs": 1,
+  "evaluation_dates_identical": true,
+  "input_hashes_identical": true,
+  "original_sources_and_A_preserved": true,
+  "configuration_and_dependency_versions_identical": true,
+  "A_signals_reconstructed": 38,
+  "A_order_fills_reconstructed": 76,
+  "B_decision_pairs_verified": 995,
+  "B_signals_verified": 26,
+  "B_partial_fill_events_verified": 104,
+  "B_filled_orders_verified": 52,
+  "B_stale_decisions": 0,
+  "B_stale_fills": 0,
+  "B_fills_before_originating_signal": 0,
+  "B_terminal_fill_events": 0,
+  "B_unsubmitted_orders_at_end": 0,
+  "official_account_and_position_PnL_reconciled": true,
+  "fee_model": "unchanged PerContractFeeModel: USD 2 per filled contract-side",
+  "no_new_slippage_model": true
+}

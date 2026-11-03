@@ -4,8 +4,9 @@ Quote: python3 -B scripts/download_databento_commodities.py --symbols KE SF
 Download: --download --plan PATH --max-cost-usd CAP --build
 Default calls only free metadata endpoints. No broker/order API is used.
 Python 3.14 supplies compression; the offline builder needs pandas/numpy.
-New symbols use one full-period price request and four small definition
-snapshots, with at most two requests in flight. Existing annual downloads
+ZS/ZW use full-period dated-outright bars and definition history. Other new
+symbols use parent prices and four definition snapshots, with at most two
+requests in flight. Existing annual downloads
 are resumed without overlap. Timing logs go to stderr; failures are not retried.
 """
 from __future__ import annotations
@@ -31,11 +32,12 @@ DESTINATION = ROOT / "data/future/raw/databento_commodities"
 START, END = "2023-01-01T00:00:00Z", "2026-04-11T00:00:00Z"
 DATASETS = {
     "ZR": "GLBX.MDP3", "LBR": "GLBX.MDP3", "TT": "GLBX.MDP3",
-    "KE": "GLBX.MDP3", "ZW": "GLBX.MDP3", "ZM": "GLBX.MDP3", "CSC": "GLBX.MDP3",
+    "KE": "GLBX.MDP3", "ZW": "GLBX.MDP3", "ZS": "GLBX.MDP3", "ZM": "GLBX.MDP3", "CSC": "GLBX.MDP3",
     "SB": "IFUS.IMPACT", "SF": "IFUS.IMPACT", "CT": "IFUS.IMPACT", "OJ": "IFUS.IMPACT",
     "W": "IFEU.IMPACT",
 }
-BUILDABLE = {"KE", "ZM", "SF"}
+BUILDABLE = {"KE", "ZM", "SF", "ZS", "ZW"}
+DATED_ONLY_MONTHS = {"ZS": "FHKNQUX", "ZW": "HKNUZ"}
 MAX_CONCURRENT_REQUESTS = 2
 
 
@@ -88,6 +90,11 @@ def digest(path):
 
 
 def base_request(symbol):
+    if symbol in DATED_ONLY_MONTHS:
+        names = [f"{symbol}{month}{year % 10}" for year in range(2022, 2028)
+                 for month in DATED_ONLY_MONTHS[symbol]]
+        return {"dataset": DATASETS[symbol], "symbols": ",".join(names), "stype_in": "raw_symbol",
+                "start": START, "end": END}
     return {"dataset": DATASETS[symbol], "symbols": symbol + ".FUT", "stype_in": "parent",
             "start": START, "end": END}
 
@@ -123,7 +130,7 @@ def requests_for(symbol, schema, *, annual=False):
     https://databento.com/docs/api-historical/basics/size-limits
     Annual price ranges are retained solely for legacy plans/cache resumes.
     """
-    if schema == "ohlcv-1d" and not annual:
+    if not annual and (schema == "ohlcv-1d" or symbol in DATED_ONLY_MONTHS):
         yield {**base_request(symbol), "schema": schema}
         return
     for year in range(2023, 2027):
@@ -186,7 +193,7 @@ def metadata(key, endpoint, request):
 
 def quote_task(key, symbol, request):
     saved = existing_chunk(symbol, request)
-    if request["schema"] == "definition":
+    if request["schema"] == "definition" and symbol not in DATED_ONLY_MONTHS:
         widened = {**request, "end": request["start"][:4] + "-01-08T00:00:00Z"}
         wide_saved = existing_chunk(symbol, widened)
         if saved and wide_saved:
@@ -198,7 +205,7 @@ def quote_task(key, symbol, request):
                 "record_count": saved["record_count"], "cached": True}
     count = int(metadata(key, "metadata.get_record_count", request))
     # Holiday/weekend snapshots can be empty. Widen only that small request.
-    if not count and request["schema"] == "definition":
+    if not count and request["schema"] == "definition" and symbol not in DATED_ONLY_MONTHS:
         request = {**request, "end": request["start"][:4] + "-01-08T00:00:00Z"}
         saved = existing_chunk(symbol, request)
         if saved:
@@ -228,7 +235,7 @@ def _make_plan(symbols):
         # Fail on partial/unreceipted state before loading credentials or quoting.
         for symbol, request in jobs:
             existing_chunk(symbol, request)
-            if request["schema"] == "definition":
+            if request["schema"] == "definition" and symbol not in DATED_ONLY_MONTHS:
                 existing_chunk(symbol, {**request, "end": request["start"][:4]+"-01-08T00:00:00Z"})
     if jobs:
         key = load_key()
@@ -241,7 +248,7 @@ def _make_plan(symbols):
             "empty_requests": [t["request"] for t in tasks if not t["record_count"]],
             "market_data_downloaded_by_this_quote": False,
             "max_concurrent_requests": MAX_CONCURRENT_REQUESTS,
-            "method": "Full-period parent OHLCV-1d plus four small definition snapshots; resume legacy annual chunks when present.",
+            "method": "ZS/ZW: full-period standard dated-outright bars and definitions (2022-2027 maturities). Other products: parent prices and yearly definition snapshots.",
             "limitations": ["Counts do not guarantee usable outright/front-contract coverage.",
                             "Snapshot coverage and metadata timing must pass offline validation.",
                             "Intermediate contract-definition revisions are not audited by snapshots.",
@@ -295,7 +302,7 @@ def _assemble(symbol, schema, records, receipt):
             if digest(local_path(record["path"], symbol)) != record["sha256_compressed"]:
                 raise ValueError("Source checksum changed before assembly.")
     # Point at the verified full-period gzip: no second decode/re-encode/copy.
-    if schema == "ohlcv-1d" and len(records) == 1:
+    if len(records) == 1 and (schema == "ohlcv-1d" or symbol in DATED_ONLY_MONTHS):
         record = records[0]
         if record["request"] != {**base_request(symbol), "schema": schema}:
             raise ValueError("A single price chunk must cover the full requested period.")
@@ -357,7 +364,11 @@ def _download(plan, cap):
     del zstd
     with timed("validation", "existing receipts/checksums"):
         receipts = {symbol: saved_receipt(symbol) for symbol in plan["symbols"]}
-    total, pending, groups = 0.0, [], {}
+    # The approved ZS/ZW cap covers already completed sources as well as any
+    # pending transfers, so a resumed invocation cannot reset the budget.
+    total = sum(record["quoted_cost_usd"] for symbol, receipt in receipts.items()
+                if symbol in DATED_ONLY_MONTHS for record in receipt["downloads"].values())
+    pending, groups = [], {}
     for task in plan["tasks"]:
         symbol, request = task["symbol"], task["request"]
         schema = request["schema"]
@@ -372,7 +383,7 @@ def _download(plan, cap):
                 conflicts = [full]
             if any(has_chunk_state(symbol, other) for other in conflicts):
                 raise ValueError("Overlapping price download state appeared after quoting; review before purchasing.")
-        else:
+        elif symbol not in DATED_ONLY_MONTHS:
             # A short and widened snapshot overlap; don't buy either twice.
             other_end = "-01-08T00:00:00Z" if request["end"][5:10] == "01-02" else "-01-02T00:00:00Z"
             other = {**request, "end": request["start"][:4]+other_end}
@@ -395,6 +406,15 @@ def _download(plan, cap):
         for task, current in zip(pending, costs):
             if current > task["cost_usd"] + 1e-9:
                 raise ValueError("Price increased. Obtain a fresh quote before downloading.")
+    if pending and any(task["symbol"] in DATED_ONLY_MONTHS for task in pending):
+        audit = {"checked_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(), "cap_usd": cap,
+                 "cumulative_reserved_quote_usd": total, "actual_cash_charge_verified": False,
+                 "pending": [{"request": task["request"], "cost_usd": cost}
+                             for task, cost in zip(pending, costs)]}
+        DESTINATION.mkdir(parents=True, exist_ok=True)
+        stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        with (DESTINATION/f"pre_download_cost_recheck_{stamp}.json").open("x") as out:
+            json.dump(audit, out, indent=2)
     # Preflight every output before starting any potentially billable transfer.
     for symbol, schema in groups:
         name = "definition_snapshots_2023_2026.csv.gz" if schema == "definition" else "ohlcv-1d_yearly_2023_2026.csv.gz"
@@ -431,7 +451,10 @@ def validate_plan(plan):
     if not math.isclose(sum(t["cost_usd"] for t in plan["tasks"]), plan["incremental_estimate_usd"], abs_tol=1e-9):
         raise ValueError("Plan total differs from task estimates.")
     for (symbol, schema), requests in groups.items():
-        if schema == "ohlcv-1d":
+        if symbol in DATED_ONLY_MONTHS:
+            if requests != [{**base_request(symbol), "schema": schema}]:
+                raise ValueError("Dated-outright requests must cover the approved full period exactly once.")
+        elif schema == "ohlcv-1d":
             if requests not in [list(requests_for(symbol, schema)), list(requests_for(symbol, schema, annual=True))]:
                 raise ValueError("Price requests must cover the full period exactly once, in chronological order.")
         else:
@@ -477,7 +500,7 @@ def main():
         parser.error("--download requires a saved --plan and positive --max-cost-usd.")
     plan = json.loads(args.plan.read_text())
     if args.build and not set(plan["symbols"]) <= BUILDABLE:
-        parser.error("Offline product checks are currently implemented for KE, ZM and SF only.")
+        parser.error("Selected symbols do not have offline product checks.")
     download(plan, args.max_cost_usd)
     if args.build:
         with timed("offline_build", ",".join(plan["symbols"])):
@@ -571,6 +594,45 @@ def self_test():
             path.with_suffix(path.suffix+".attempt.json").write_text("{}")
             with self.assertRaises(ValueError): existing_chunk("SF",request)
             self.mocks[-1].assert_not_called()
+
+        def test_dated_grains_quote_only_required_full_history(self):
+            self.mocks[-1].side_effect = self.response
+            plan = make_plan(["ZS", "ZW"])
+            self.assertEqual(len(plan["tasks"]), 4)
+            self.assertAlmostEqual(plan["incremental_estimate_usd"], 0.04)
+            self.assertEqual(len(self.paid_calls()), 0)
+            validate_plan(plan)
+            for task in plan["tasks"]:
+                self.assertEqual(task["request"]["stype_in"], "raw_symbol")
+                self.assertEqual(task["request"]["start"], START)
+                self.assertEqual(task["request"]["end"], END)
+            tampered = copy.deepcopy(plan)
+            tampered["tasks"][0]["request"]["symbols"] += ",GCZ5"
+            with self.assertRaises(ValueError): validate_plan(tampered)
+
+        def test_dated_grains_budget_recheck_and_completed_source_reuse(self):
+            self.mocks[-1].side_effect = self.response
+            plan = make_plan(["ZS", "ZW"])
+            with self.assertRaises(ValueError): download(plan, 0.03)
+            self.assertEqual(len(self.paid_calls()), 0)
+            download(plan, 0.25)
+            self.assertEqual(len(self.paid_calls()), 4)
+            for symbol in ("ZS", "ZW"):
+                receipt = saved_receipt(symbol)
+                self.assertEqual(set(receipt["downloads"]), {"definition", "ohlcv-1d"})
+                self.assertNotIn("source_snapshots", receipt["downloads"]["definition"])
+            self.mocks[-1].reset_mock()
+            download(plan, 0.25)
+            self.mocks[-1].assert_not_called()
+            # A smaller cap cannot disregard earlier transfers on resume.
+            with self.assertRaises(ValueError): download(plan, 0.03)
+
+        def test_dated_grain_price_increase_stops_before_paid_calls(self):
+            self.mocks[-1].side_effect = self.response
+            plan = make_plan(["ZS", "ZW"])
+            self.mocks[-1].side_effect = lambda key, endpoint, request: io.BytesIO(b"0.2")
+            with self.assertRaises(ValueError): download(plan, 0.25)
+            self.assertEqual(len(self.paid_calls()), 0)
 
         def test_over_budget_rejected_before_network(self):
             plan={"version":2,"empty_requests":[],"incremental_estimate_usd":2}

@@ -1,0 +1,17 @@
+{
+    "evaluation_start": "2023-11-20",
+    "evaluation_end": "2026-04-10",
+    "initial_reference_portfolio_nav_usd": 10000000,
+    "capital_interpretation": "Reference cash portfolio with GC/GC2 as its only active sleeve. Risk uses 5% of total current NAV. Other sleeves are inactive; their NAV, capital usage and constraints are unknown. This does not infer a 100% gold allocation or equal per-pair allocation.",
+    "calendar": "Observed Monday-Friday UTC dates only. Exclude Sunday UTC rows as separate observations, without merging, forward filling, changing roll factors, or selecting holidays to force 612 dates. This is a weekday UTC proxy, not a reconstructed CME session calendar.",
+    "warmup": "199 observed weekdays before evaluation. Original native estimator first fits 200 completed observations, including the first evaluation date, then updates every 50 observations unless a position defers the update. Current-date inclusion is retained, not claimed to be a strictly prior-only holdout.",
+    "estimation_boundary": "Native current-completed-bar inclusion and in-position deferral unchanged. Exact sponsor convention unknown.",
+    "execution": "Reuse synchronized timing research strategy. UTC source date D becomes available D+1. Fix native order quantities at signal and submit at the next observed paired close. NautilusTrader handles every fill and all accounting.",
+    "risk_formula": "Original sizing formula unchanged: notional_a = min(NAV*0.05/((4-2)*sigma),100000000); beta-weight second leg, 100-ounce point values, integer rounding. Target stop risk is approximate; quantities use actual current NAV, not a reconstructed full-portfolio NAV path.",
+    "fees": "Original PerContractFeeModel and instrument rates unchanged. Record actual commissions and whether slippage was charged.",
+    "portfolio_monthly_drawdown_limit": "No new 6% monthly portfolio gate is invented. The original code supplies no matching implementation, and other portfolio sleeves are unavailable.",
+    "backtest_runs": 1,
+    "parameter_search": false,
+    "data_downloads": false,
+    "broker_connections": false
+}

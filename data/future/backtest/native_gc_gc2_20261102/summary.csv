@@ -1,0 +1,2 @@
+runner,total_return,win_rate,trades,max_drawdown,reported_snapshot_max_drawdown,max_daily_gross_leverage,max_entry_gross_leverage,transaction_costs,explicit_slippage_cost,final_equity
+original_native,0.56705692,1.0,19,-0.010365899184772154,-0.007327,4.377088564792692,4.318464984826627,1096.0,0.0,1567056.92

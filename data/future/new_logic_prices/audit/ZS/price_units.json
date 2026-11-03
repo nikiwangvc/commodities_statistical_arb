@@ -1,0 +1,11 @@
+{
+  "native_price_unit": "US cents per bushel",
+  "contract_quantity": 5000,
+  "native_tick_size": 0.25,
+  "usd_tick_value": 12.5,
+  "usd_point_value": 50.0,
+  "source": "https://www.cmegroup.com/markets/agriculture/oilseeds/soybean/specs",
+  "configured_multiplier": 5000,
+  "price_conversion_applied": false,
+  "configured_multiplier_matches_native_usd_point_value": false
+}

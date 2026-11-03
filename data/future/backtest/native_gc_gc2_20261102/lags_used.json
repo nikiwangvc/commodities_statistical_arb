@@ -1,0 +1,21 @@
+{
+  "Lag2": {
+    "Assets": [
+      "GC",
+      "GC2"
+    ],
+    "Coint_Vector": [
+      334.217851,
+      -324.533963
+    ],
+    "Beta": 0.9710252221087976,
+    "Alpha": -0.111974,
+    "Half_Life_Days": 6.19,
+    "multiple": [
+      100.0,
+      100.0
+    ],
+    "exchange_a": "COMEX",
+    "exchange_b": "COMEX"
+  }
+}

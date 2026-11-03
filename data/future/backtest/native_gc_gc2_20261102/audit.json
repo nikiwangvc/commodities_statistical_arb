@@ -1,0 +1,27 @@
+{
+  "analysis_runner_sha256": "e4ee66eedfbd53a7d4278dd7acdcf0ba03304abf0234e6912f646e5a9ecc89ba",
+  "native_metrics": {
+    "runner": "original_native",
+    "total_return": 0.56705692,
+    "win_rate": 1.0,
+    "trades": 19,
+    "max_drawdown": -0.010365899184772154,
+    "reported_snapshot_max_drawdown": -0.007327,
+    "max_daily_gross_leverage": 4.377088564792692,
+    "max_entry_gross_leverage": 4.318464984826627,
+    "transaction_costs": 1096.0,
+    "explicit_slippage_cost": 0.0,
+    "final_equity": 1567056.92
+  },
+  "stale_gc2_rows": 995,
+  "native_rows": 995,
+  "actual_commission_per_contract_side": 2.0,
+  "filled_contract_sides": 548,
+  "reported_order_slippage_values": [
+    0.0
+  ],
+  "official_account_minus_sum_position_net": -2.3283064365386963e-10,
+  "aggregated_fill_rounding_gap_usd": -0.01009999611414969,
+  "leverage_definition": "Maximum daily gross marked notional / after-fill NAV; not an intraday maximum",
+  "original_sources_and_configs_unchanged": true
+}
