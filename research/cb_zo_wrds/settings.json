@@ -1,0 +1,31 @@
+{
+  "pair": "CB/ZO",
+  "series": {
+    "CB": 1194,
+    "ZO": 4733
+  },
+  "initial_cash": 10000000,
+  "test_start": "2023-11-20",
+  "end": "last common positive settlement",
+  "in_sample": 200,
+  "out_of_sample": 50,
+  "risk_pct": 0.05,
+  "entry_z": 2,
+  "exit_z": 0.5,
+  "stop_z": 4,
+  "rolling_halflife_window": 20,
+  "max_halflife": 15,
+  "max_holding_calendar_days": 40,
+  "johansen_cv": 95,
+  "variants": [
+    true,
+    false
+  ],
+  "commission_per_contract_side": 2,
+  "slippage_fraction_per_leg_side": 0.003,
+  "price_divisor": 100,
+  "multipliers": [
+    20000,
+    5000
+  ]
+}

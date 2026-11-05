@@ -1,0 +1,2 @@
+PASS: daily duplicate-price consistency; positive settlements; >=200 prior observations; account P&L = gross marks minus explicit costs; closed-trade P&L reconciles to account; finite equity; no terminal positions; future-price perturbation leaves prior equity and positions unchanged (both variants).
+PASS: 16 model windows match independent SciPy generalized eigenvalues and Johansen trace statistics; all estimation windows precede signal date; all entries execute after signal date.
