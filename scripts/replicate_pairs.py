@@ -24,7 +24,10 @@ gc_gc2_report_replication_20261102 artifacts, whose scripts are not in the repo)
   timestamp have been delivered (no stale second leg).
 * Execution: at a signal on source date D, native quantities are frozen and
   the orders are submitted at the next paired observation, after both books
-  have updated, so NautilusTrader fills them at that next close.  Fills, fees
+  have updated, so NautilusTrader fills them at that next close.
+  (Config ``fill_timing``/``--fill-timing``: ``d1`` = this default;
+  ``same_bar`` = OPTIMISTIC sensitivity, fill at the signal bar's own close,
+  which generated the signal -- possible look-ahead.)  Fills, fees
   and accounting are entirely NautilusTrader's (PerContractFeeModel).
 * End of sample: intents still unsubmitted at the last observation expire
   (recorded); no forced terminal exit.  Open positions are marked to the
@@ -91,6 +94,10 @@ from src.strategies import WFABacktestStrategy, WFAStrategyConfig  # noqa: E402
 log = logging.getLogger("replicate_pairs")
 
 NS_PER_DAY = 86_400 * 1_000_000_000
+# "d1" (default): signal on source date D, orders filled at the next paired close.
+# "same_bar" (OPTIMISTIC, possible look-ahead): filled at the close of the signal
+#   bar itself, i.e. the same close that produced the z-score.  Sensitivity only.
+FILL_TIMINGS = ("d1", "same_bar")
 TRADING_DAYS = 252
 
 
@@ -106,9 +113,12 @@ class ReplicationStrategy(WFABacktestStrategy):
     """
 
     def __init__(self, config: WFAStrategyConfig, lag_ns: int,
-                 eval_start: _dt.date) -> None:
+                 eval_start: _dt.date, fill_timing: str = "d1") -> None:
         super().__init__(config)
+        if fill_timing not in FILL_TIMINGS:
+            raise ValueError(f"fill_timing must be one of {FILL_TIMINGS}, got {fill_timing!r}")
         self._lag_ns = int(lag_ns)
+        self._fill_timing = fill_timing
         self._eval_start = eval_start
         self._last_bar: dict = {}
         self._processed_ts: int | None = None
@@ -156,6 +166,20 @@ class ReplicationStrategy(WFABacktestStrategy):
             self._snapshot(self._prev_obs)
 
         # 2. Submit intents frozen at the previous paired signal.
+        self._flush_pending(ts, source_date)
+
+        # 3. Native decision on the completed pair.
+        self._cur_date, self._cur_ts = source_date, ts
+        if price_a > 0.0 and price_b > 0.0:
+            self._process_wfa_bar(price_a, price_b, source_date)
+        # 3b. OPTIMISTIC same_bar timing: submit now, so NautilusTrader fills
+        #     at the close that generated the signal (possible look-ahead).
+        if self._fill_timing == "same_bar":
+            self._flush_pending(ts, source_date)
+        self._prev_obs = {"ts": ts, "date": source_date,
+                          "close_a": price_a, "close_b": price_b}
+
+    def _flush_pending(self, ts: int, source_date: _dt.date) -> None:
         for intent in self._pending:
             self._submit_market(intent["instrument_id"], intent["side"], intent["qty"])
             self.submission_rows.append({
@@ -164,13 +188,6 @@ class ReplicationStrategy(WFABacktestStrategy):
                 "submitted_source_date": str(source_date),
             })
         self._pending.clear()
-
-        # 3. Native decision on the completed pair.
-        self._cur_date, self._cur_ts = source_date, ts
-        if price_a > 0.0 and price_b > 0.0:
-            self._process_wfa_bar(price_a, price_b, source_date)
-        self._prev_obs = {"ts": ts, "date": source_date,
-                          "close_a": price_a, "close_b": price_b}
 
     # ── execution hooks: freeze intents instead of submitting ─────────────
     def _do_enter_tranche(self, direction, qty_a, qty_b, date_val, z,
@@ -475,7 +492,9 @@ def run_pair(pair: dict, cfg: dict, prices_dir: str, out_dir: str) -> dict:
         **({"max_gross_leverage": max_lev} if max_lev > 0.0 else {}),
         **({"max_volume_participation": max_part} if max_part > 0.0 else {}),
     )
-    strat = ReplicationStrategy(scfg, lag_ns=lag_ns, eval_start=eval_start)
+    fill_timing = cfg.get("fill_timing", "d1")
+    strat = ReplicationStrategy(scfg, lag_ns=lag_ns, eval_start=eval_start,
+                                fill_timing=fill_timing)
     volume_details = None
     if max_part > 0.0:
         vdir = ab.get("volume_dir") or prices_dir
@@ -588,6 +607,14 @@ def run_pair(pair: dict, cfg: dict, prices_dir: str, out_dir: str) -> dict:
         "repo_compute_metrics": compute_metrics(equity),
         "repo_trade_stats_signal_based": trade_stats(sig_trades),
     }
+    if "fill_timing" in cfg:
+        # Only recorded when set explicitly, so default outputs stay byte-identical.
+        summary["fill_timing"] = fill_timing
+        summary["fill_timing_note"] = (
+            "OPTIMISTIC: same_bar fills at the close of the signal bar, i.e. the close that "
+            "generated the signal (possible look-ahead); not executable as stated."
+            if fill_timing == "same_bar" else
+            "d1: close of source date D published at D+1; fill at the next paired close.")
     if ab:
         summary["ab_flags"] = ab
         summary["configured_slippage_applied"] = apply_slip
@@ -635,6 +662,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--prices-dir", required=True, help="Directory with <SYMBOL>.csv price files")
     ap.add_argument("--config", required=True, help="Replication config JSON")
     ap.add_argument("--out-dir", required=True, help="Output directory (created)")
+    ap.add_argument("--fill-timing", choices=FILL_TIMINGS, default=None,
+                    help="Override config 'fill_timing'. d1 (default): fill at the next paired close. "
+                         "same_bar: OPTIMISTIC, fill at the signal bar's own close (possible look-ahead).")
     ap.add_argument("--log-level", default="INFO")
     args = ap.parse_args(argv)
     logging.basicConfig(level=getattr(logging, args.log_level.upper()),
@@ -644,6 +674,11 @@ def main(argv: list[str] | None = None) -> int:
 
     with open(args.config, encoding="utf-8") as f:
         cfg = json.load(f)
+    if args.fill_timing is not None:
+        cfg["fill_timing"] = args.fill_timing
+    if cfg.get("fill_timing", "d1") == "same_bar":
+        log.warning("fill_timing=same_bar is OPTIMISTIC: fills at the close that generated the "
+                    "signal (possible look-ahead). Use for sensitivity only.")
     os.makedirs(args.out_dir, exist_ok=True)
     started = _dt.datetime.now(_dt.timezone.utc).isoformat()
 
