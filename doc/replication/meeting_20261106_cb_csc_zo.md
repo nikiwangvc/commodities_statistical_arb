@@ -14,6 +14,8 @@
      pairs negative: -0.026004600000000044 and -0.03840980000000005 with the same quantities.
    - **Not look-ahead timing (T5).** None of the 16 fill-timing/parameter settings reproduces the
      PDF's short, profitable single trades, including optimistic same-bar fills.
+   - **Not time synchronization (T7).** NOT SUPPORTED as the PDF-gap explanation, including
+     cross-exchange CT/ZO; stale leg-B decisions and non-executable fill gains are real.
    - **What remains.** Price source/roll, the entry rule and the Johansen settings.
 3. **Capacity failure (A14).** With orders capped at 1% of daily volume, every entry is cancelled:
    4 on CB/CSC and 8 on CSC/ZO. The V1 CB/CSC entry needed 66 CB contracts on a day with volume
@@ -91,6 +93,17 @@ the PDF.
 
 Those runs also contain the 2024-05-21 stop: -620389.66 under d1 and -547177.51 under same_bar.
 The PDF shows +0.056 from 1 trade. This is a near-miss, not a reproduction.
+
+## Time-synchronization test (T7)
+
+[Full test, runs and caveats](time_sync_test.md). **NOT SUPPORTED** as the PDF-gap explanation,
+including cross-exchange CT/ZO; the A04 mechanism is confirmed in the native engine.
+Under native timing, 100% of evaluation decisions use stale leg B: CB/CSC 592/592,
+CSC/ZO 602/602, CT/ZO 579/579. Stale leg-B fills give non-executable gains on all 4 unsync
+trades: +57081.65, +17869.63, +74232.77, +29933.5 USD, respectively.
+Unsync produces no PDF-like short winners: CB/CSC 1 trade, 42d; CSC/ZO 22d and 30d;
+CT/ZO one 16d stop-loss. Not tested: the A08 roll-stitcher path (comparing today's price
+with yesterday's contract at a roll) and the reversed leg order.
 
 ## T6: beta stability ([beta_stability.md](beta_stability.md), `scripts/beta_stability_diagnostic.py`)
 
