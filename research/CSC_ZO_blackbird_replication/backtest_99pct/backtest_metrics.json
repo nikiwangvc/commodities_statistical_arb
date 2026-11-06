@@ -1,0 +1,19 @@
+{
+  "scope": "TEAM_PROJECT_PROPOSAL_QUANT_ONLY_NOT_BLACKBIRD_LIVE_TRADING",
+  "confidence": 99,
+  "initial_cash": 100000.0,
+  "total_return": 0.0,
+  "max_drawdown": 0.0,
+  "sharpe": null,
+  "trades": 0,
+  "win_rate": null,
+  "cost_assumption": "USD 2 per contract side plus 0.03% traded notional per side",
+  "gross_exposure_assumption": 1.0,
+  "execution": "close(t) signal, next observed open(t+1) fills, integer dated-contract lots, pre-roll opening liquidation",
+  "missing": "as-of COT/USDA veto, actual bid/ask, intraday roll fills, full 5-10y data; 7.5% vol target not implemented",
+  "caveat": "If there are zero trades, zero return is a flat-cash baseline, not evidence of strategy profitability.",
+  "aligned_days": 785,
+  "windows": 9,
+  "passed_windows": 0,
+  "qualified_entry_signals": 0
+}
