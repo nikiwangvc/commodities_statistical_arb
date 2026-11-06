@@ -1,0 +1,9 @@
+{
+  "raw/wrds_continuous.csv": "2427c7c6e70c220b8351c39b2661b4cfeaac81fb8b0e94fdc368eed6dceab270",
+  "settings.json": "48aa420083614c96a9817a6546c5409d4cdf8d5383a0621bbb937e1547ef86b8",
+  "run_backtest.py": "607d67e730d2e829c976adb4a2189422ccc4ab95a9653b5ed1139b369ffb4b61",
+  "README.md": "f6a96027cbe89b933ee9d7b4738d2bed3694b2a46521c79382f1bf0ea21e52fb",
+  "METHODS.md": "9034824865174ef4623cedef92a59de5bbed0083391cb1194b0316658cdc1529",
+  "validate.py": "6b85ae07af14a22a25e9cf68c42aa3d1e62b3351fab96e60fbdccca1f0baee3d",
+  "environment.txt": "e6568baa7a4d05a0071f28171411c5efb2034b8717d9e2163c1912c550779727"
+}

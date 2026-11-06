@@ -1,0 +1,2 @@
+entry_date,exit_date,qty_a,qty_b,net_pnl,holding_days,roll_crossings,reason
+2024-04-16,2024-05-29,-3.0,10.0,12820.450000001118,43,1,max_holding

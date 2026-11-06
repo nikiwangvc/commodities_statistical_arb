@@ -1,5 +1,9 @@
 {
-  "raw/wrds_continuous.csv": "e09391d315f2ce3df70f646ec88c37e02da8fc4c60c4b80c196c3df37bd1e071",
-  "raw/individual_contracts_unit_reference.csv": "10b56df2365be1f7467127031684d18c20c4e0f67346385d5c183729caef9087",
-  "reference_commit": "f2ad8151c48e6dbc095f354be7b0ef8289401042"
+  "raw/wrds_continuous.csv": "2427c7c6e70c220b8351c39b2661b4cfeaac81fb8b0e94fdc368eed6dceab270",
+  "settings.json": "9eb0c4714a5048feb9b0dc6bc462a0e5398a3744b49f4afdf427cbf640d1c597",
+  "run_backtest.py": "607d67e730d2e829c976adb4a2189422ccc4ab95a9653b5ed1139b369ffb4b61",
+  "README.md": "0158b325a25d8b7f4431db48b9f13449671274476d0af5c986feb1b4e0b151a9",
+  "METHODS.md": "9034824865174ef4623cedef92a59de5bbed0083391cb1194b0316658cdc1529",
+  "validate.py": "6b85ae07af14a22a25e9cf68c42aa3d1e62b3351fab96e60fbdccca1f0baee3d",
+  "environment.txt": "e6568baa7a4d05a0071f28171411c5efb2034b8717d9e2163c1912c550779727"
 }

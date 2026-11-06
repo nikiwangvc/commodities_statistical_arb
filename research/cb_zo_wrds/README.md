@@ -1,70 +1,70 @@
-# CB/ZO — WRDS continuous-price exploratory backtest
+# CB/ZO: updated WRDS continuous-price research
 
-Status: research package approved for addition to the data branch. CB/ZD in the request is interpreted as CB/ZO (butter/oats). Milk is excluded from calculations; the earlier combined export is retained only as source evidence for quotation units.
+Updated November 6, 2026. Primary scenario: **gate_on_2pct**. Retrospective, unoptimized walk-forward research; **not verified physical-contract returns or live-trading capacity**. No application code is modified. The pair packages are independent and use identical runner code with separate loaded settings.
 
-## Result table
+## Results
 
-These are continuous-price proxy results, not verified physical-contract returns or a reproduction of the published report. No parameters were optimized against these results.
+Evaluation: November 20, 2023–April 2, 2026; 594 paired observations, $10 million initial cash. Requested endpoint April 10 is unavailable. April 3 is a zero-volume record in both legs and is excluded as the terminal date. Warmup: 473 paired observations starting January 3, 2022, excluded from all performance metrics.
 
-| Scenario | Dates | Nominal risk | Total return | Calendar CAGR | Sharpe (252 observations/year) | Max drawdown | Closed trades | Win rate | Average hold |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Report-style Johansen gate ON | 2023-11-20–2025-04-25 | 5% | 0.00% | 0.00% | N/A (no trades) | 0.00% | 0 | N/A | N/A |
-| Johansen gate OFF sensitivity | 2023-11-20–2025-04-25 | 5% | +2.18% | +1.52% | 0.44 | -4.83% | 2 | 100% | 42 calendar days |
-| Published CB/ZO table (unverified reference) | Report span: 2023-11-20–2026-04-10 | 5% | +5.4% | +2.2% APY as labelled | 0.67 | -3.6% | 3 | 100% | 4.3 days |
+| Variant | Total return | CAGR | Sharpe | Max drawdown | Closed trades | Win rate | Open at end | Costs |
+|---|---:|---:|---:|---:|---:|---:|---|---:|
+| gate_on_uncapped | 0.6913% | 0.2917% | 0.146 | -3.5775% | 1 | 100% | True | $74,054.19 |
+| gate_on_1pct | 0.0000% | 0.0000% | N/A | 0.0000% | 0 | N/A | False | $0.00 |
+| gate_on_2pct | 0.0000% | 0.0000% | N/A | 0.0000% | 0 | N/A | False | $0.00 |
+| gate_on_5pct | 0.0740% | 0.0313% | 0.295 | -0.1381% | 1 | 100% | False | $2,423.42 |
+| gate_off_2pct_diagnostic | 0.1282% | 0.0542% | 0.325 | -0.3734% | 1 | 100% | False | $2,229.55 |
 
-The machine-readable summary uses zero for Sharpe on a flat curve; economically it is undefined. The gate-OFF variant retains 5% risk so the filter effect is isolated; it is NOT the current repository's exact default, which uses 3%. Published dates are the report-wide span, not independently verified pair-level dates. Different data, dates, rules and execution prevent direct attribution of differences to strategy quality. A two-trade 100% win rate is not evidence of reliable profitability.
+The 2% primary scenario makes no trades. Four of twelve model fits pass the rank-one gate, but qualifying signals fail integer/hedge sizing after applying the liquidity limit. Zero return is inactivity, not evidence of a safe profitable strategy. The uncapped scenario has one closed winner AND an open position with -$195,704.47 net P&L at the endpoint; its 100% closed-trade win rate is therefore misleading in isolation.
 
-## 1. Inputs and cleaning
+The 1% primary-style sensitivity also makes no trades in either pair. Exit liquidity is not capped, so even the capped results are not a complete capacity simulation.
 
-`raw/wrds_continuous.csv` is the exact uploaded 11,699-row CSV. Code 1194 maps to CCBCS00 butter and 4733 to CZOCS00 oats from the user's WRDS lookup screenshots; the file's descriptive metadata fields are empty. Requested milk code 26645 is absent.
+Published April report reference: +5.4%, Sharpe 0.67, drawdown -3.6%, 3 trades, report-wide November 20, 2023–April 10, 2026. Different inputs, dates, rank gate, timing, sizing and costs prevent direct replication claims. Compare account return including open marks, not just closed-trade wins. A nominal 5% risk budget is an upper sizing input; liquidity constraints typically reduce actual exposure far below it. Compare GC/GC2 and ZS/ZW only after applying the same dates, execution and costs; their prior saved results do not establish a controlled ranking.
 
-Repeated observations are checked for equality in OHLC, settlement, volume and open interest before deduplication. Contract month is taken ONLY from `_NAME_=Value_`; the other `_NAME_` rows describe field metadata, not contract months. Align on dates with positive, nonmissing settlement for both legs. Never fill missing prices. There are 832 common observations (2022-01-03–2025-04-25), 473 before the test and 359 during it. Oats has later dated rows but no later settlement prices. No exchange-calendar completeness claim: vendor holiday/stale-price records may remain; execution requires positive recorded volume in both legs. There are four nonpositive-volume dates in the aligned sample.
+## Data and identity evidence
 
-Observed underlying-month changes: 39 butter, 16 oats across the full aligned sample. These labels expose rolls but do not supply old/new contract prices at the same date or prove the series adjustment method.
+`raw/wrds_continuous.csv` is the exact new uploaded `continuous data.csv` (19,117 rows), retained unchanged, including the unused third product. SHA256 is recorded in manifest.json. Repeated daily OHLC, settlement, volume and OI are checked for conflicts before deduplication. Only `_NAME_=Value_` supplies actual CMONTH observations; other rows contain metadata. Missing settlement dates are excluded, never filled. Internal zero/missing-volume dates remain marking observations, never eligible for execution. No verified exchange-calendar reconstruction is claimed.
 
-Assume continuous butter is cents/lb and oats cents/bushel, consistent with prices and `E-02` in the earlier individual-contract export. Divide by 100 to obtain dollars/lb and dollars/bushel. Contract sizes are 20,000 lb and 5,000 bushels, matching the repository universe. Thus one raw quoted cent implies $200/butter contract or $50/oats contract. These continuous-series units remain an assumption pending vendor confirmation; do not use unit conversion twice.
+Butter code1194 = CCBCS00 from the user's earlier WRDS lookup. Milk code25310 = CME-MILK CLASS III COMP. TRc1 from the user's screenshot. Oats code20783 is **provisional**: all 833 overlapping settlements and volumes match prior confirmed oats code4733 exactly; two overlapping OI observations differ by at most 10. New oats descriptive lookup and vendor roll method remain unconfirmed. All descriptive metadata in this export are empty. Input code/units are explicit in settings.json, never silently inferred from price level.
 
-## 2. Methodology, specified before execution
+Unit assumptions: butter cents/lb, oats cents/bushel, both converted by 0.01, with contract sizes 20,000 lb and 5,000 bushels. Milk is assumed USD/cwt with 2,000 cwt per contract (200,000 lb), consistent with the repository DA multiplier. These continuous-series units require vendor confirmation before execution. Milk CMONTH is missing throughout; butter/oats CMONTH is available. Missing milk roll labels must not be interpreted as no milk rolls. `trades.csv` roll counts count only observed month changes on either leg, a lower bound for milk/oats.
 
-- Initial cash $10 million; start flat on 2023-11-20. Prior observations are training only and excluded from performance.
-- Estimate Johansen on 200 aligned observations strictly BEFORE the signal day; det_order=0, k_ar_diff=1, 95% trace threshold. Re-estimate every 50 observations when flat, defer while holding, refresh after exit. Numerical failure blocks trading; no OLS fallback in this runner.
-- Reuse repository `run_johansen_test`, `calculate_rolling_halflife_with_alpha`, and `dollar_neutral_qty`. Preserve the repository's absolute-beta convention. Log spread = ln(CB)-beta*ln(ZO); freeze beta, mean and sample standard deviation while in position.
-- Enter after a return crossing through +2 or -2 toward the mean, while still beyond +0.5/-0.5. Require negative OU alpha and rolling 20-observation half-life <15. One spread position at a time.
-- Exit toward 0.5, at abs(z)>4, or after 40 calendar days; stop cooldown until z crosses zero. Decisions at settlement execute no earlier than NEXT aligned observation's settlement. Failed zero-volume entries expire; exits wait for positive volume. Therefore actual holding can exceed 40 days (43 and 41 in this run).
-- Integer beta-weighted quantities use nominal 5% stop-risk and the repository's $100 million leg-A notional ceiling. Nominal stop-risk is not a guaranteed loss cap. Quantities fixed at signal time; no slippage-driven re-sizing.
-- Explicit costs per entry/exit leg: $2/contract plus 30 basis points of notional, charged in cash. The 30bp is a declared research assumption from the repository setting, not a measured spread. No financing, margin calls, market impact or participation cap.
-- Daily proxy P&L = signed contracts * contract size * change in continuous dollar settlement. End-of-sample positions, if any, are liquidated at terminal mark with costs; none remained open at the endpoint in these runs.
-- CAGR uses actual calendar elapsed time; Sharpe uses 252 observations/year and zero risk-free rate. Drawdown includes initial cash. Warm-up is excluded. Costs enter both account and trade-level P&L.
+## Updated statistical workflow
 
-## 3. Why this is not an execution-ready backtest
+1. Align positive settlement prices by date. Use 200 observations strictly before each fit date, logs for both estimation and trading, Johansen det_order=0, k_ar_diff=1. Fit every 50 paired observations while flat; defer while holding and refit after exit. Failures block entry with an error record. Decisions use no future observations.
+2. Preserve the signed eigenvector hedge ratio beta = -vB/vA. A negative beta is rejected for this opposite-leg strategy instead of converted to an unrelated positive relationship. Gate ON requires rejecting rank zero at 95% AND not rejecting rank <=1: a rank-one model. ADF level/difference p-values are saved as diagnostics, not additional trading gates or proof of integration. This is stricter than the old rank>=1 gate. Statistical tests across many windows are not independent discoveries.
+3. Spread = log(A)-beta*log(B). Freeze beta/mean/sample sigma during a trade. Compute previous AND current Z-score using the same fitted model, including on refresh days, preventing artificial crossings caused only by changing models. Enter on a return through +/-2 while outside +/-0.5. Require a negative OLS delta-spread coefficient and approximate half-life <15 observations on the latest 20 observations, including the completed signal day. Exit toward +/-0.5, at abs(z)>4, or after 40 calendar days. Stop cooldown until z crosses zero. The discrete OU approximation is -ln(2)/alpha, not a fitted continuous-time guarantee.
+4. Signal on the completed settlement observation; fill no earlier than the next aligned observation with positive volume on both legs. Entry expires if next-observation volume/capacity fails. Exit waits for positive volume. Recorded exit signals precede fills. Internal price timestamps are daily: simultaneous publication and true settlement execution are NOT established.
+5. Size using nominal 5% NAV risk divided by current Z-to-adverse-stop distance times frozen spread sigma; beta-weighted dollar exposure, integer contracts. Retain $100m leg-A ceiling. Reject rounding that changes the target hedge ratio by over 10%. Capped variants scale both legs together using 1%, 2% or 5% of trailing 20-observation volume (known through signal day) and 2x gross NAV maximum at signal prices. Round down. Entry also requires quantities <= participation fraction of realized execution-day volume. The latter is an ex-post fill-capacity proxy, not advance knowledge used in signal sizing. It assumes an all-or-none paired fill; it is not a realistic intraday partial-fill simulation. Exit participation is audited but NOT capped, so exit liquidity remains a limitation. Gross exposure can drift after execution.
+6. Charge $2 per contract per side plus 30bp of notional per leg per side explicitly in cash. Costs are assumptions, not calibrated spreads/impact. Mark signed contracts * multiplier * daily continuous-price changes. No same-day terminal forced liquidation: open positions are marked, open trade P&L and pending orders are disclosed. No terminal exit cost is booked for an unexecuted exit. CAGR uses calendar elapsed time; Sharpe uses 252 paired observations/year, rf=0; initial cash is included in drawdown and first return. Win rate uses closed trades only.
 
-BOTH sensitivity trades cross a month change. Continuous-price changes across rolls are NOT verified held-contract returns; unknown roll gaps/adjustments can distort P&L and signals. No extra roll spread/commission is charged. Correct physical P&L requires individual-contract data around rolls. Metadata definitions supplied by the user identify fields but do not fill the empty RollMethod/PositionFwd values. CalcMthCode describes traded calculation months, NOT price back-adjustment.
+## Controlled scenarios and interpretation
 
-The first entry uses 18.34% of reported butter volume; the second uses 43.63% of reported oats volume. Filling these quantities at settlement is not established. The 30bp assumption does not solve capacity. Settlement is a valuation proxy, not a guaranteed execution price; per the supplied dictionary, it can be last-trade fallback and OHLC can equal settlement when no trading occurs.
+All variants use the corrected statistical/timing workflow. Gate-on 1/2/5% runs change only participation. `gate_on_uncapped` omits participation and the 2x gross ceiling, but keeps risk sizing, integer-hedge tolerance, costs and timing; it is an execution-friction diagnostic, not the primary result. `gate_off_2pct_diagnostic` removes only the rank gate relative to the primary case, still requires positive beta and the half-life filter. Changed fills change later position-dependent refit schedules, so fitted-window counts can differ. None of these variants was selected for the best return.
 
-The gate-ON run passes cointegration only in its final scheduled estimation window but finds no qualifying entry. This is inactivity, not a profitable or validated strategy. The gate-OFF run produces two net gains totalling $218,443.6875 after $53,343.8125 assumed costs; both are continuous-price proxy trades.
+This update combines several corrections relative to the original CB/ZO package; it is NOT a one-change-at-a-time attribution of the original results. The original remains archived for review. Existing data and results had already been inspected when this protocol was designed: call this retrospective walk-forward evaluation, not an untouched holdout. A future locked period is required for prospective validation. No parameter optimization, multiple-testing-adjusted discovery claim, or proof of a stable economic relationship is made.
 
-## 4. Repository relationship
+## Response to teammate's four findings
 
-Reference commit: f2ad8151c48e6dbc095f354be7b0ef8289401042.
+- Timing: paired-date observations, delayed fills, explicit order timestamps and same-model crossings; event ordering cannot create stale-leg prices in this vector-aligned runner.
+- Contract identity: explicit vendor identifiers and observed month labels. Continuous data alone cannot supply old/new contract execution prices. No fabricated physical roll adjustment or roll P&L is added.
+- Cointegration: log-consistent signed hedge, rank-one gate, ADF diagnostics and frozen training boundaries. Zero trades is acceptable. Model windows and tests are exported for inspection.
+- Market impact: prior-volume size caps, execution-day capacity screening and explicit costs. Partial fills, order book impact, financing, margin calls and emergency exits remain unmodelled. The 1/2/5% limits are declared research assumptions.
 
-Read `src/config/backtest_params_future.json`, `src/config/universe_future.json`, `src/stats/johansen_calc.py`, `src/engine/data/{math_utils,halflife}.py`, and `src/strategies/base/{lifecycle,estimation,signals,position,stop_loss}.py`.
+**Main remaining limitation:** returns still use synthetic continuous-price changes. Independent rolls/adjustments may move signals and P&L; physical contract data are needed to verify this. Same-day alignment does not mean same delivery month. Milk's missing contract month prevents full roll auditing. Future work should obtain dated contracts, exchange calendars/publication timing, quotes/volume and margin schedules before claiming live feasibility.
 
-This is a separate runner, not an unmodified Nautilus run. The existing lifecycle processes leg A using cached leg B without verifying matching dates, and the fee wiring attaches slippage as an instrument rate under a per-contract fee model. For this exploratory run, explicitly aligned daily prices, strictly prior training, delayed settlement execution and a reconciled cost ledger avoid depending on those behaviors. No repository source was changed. The published monthly drawdown control and financing are not implemented here.
+## Reproduction and files
 
-## 5. Reproduction and files
-
-From this directory, with the reference repository available:
+Use Python 3.12 and `environment.txt` (exact installed packages). Run from this directory:
 
 ```bash
-python run_backtest.py --repo /path/to/commodities_statistical_arb
-python validate.py --repo /path/to/commodities_statistical_arb
+python run_backtest.py
+python validate.py
 ```
 
-Use Python 3.12 and the versions recorded in `environment.txt`. Results overwrite only this research folder's generated outputs. `run_backtest.py` recreates processed inputs, summary, per-variant equity/trades/orders/model windows/signals and charts. `settings.json` records constants for review; it is not loaded as configuration by the runner.
+The runner loads settings.json and writes only this package's processed/results/manifest files. Files: raw upload; processed aligned/excluded data; results/summary.csv, data_audit.json, equity.png; each variant's equity, trades, orders, signals, rejections, models and summary; validation script and machine-readable checks. `METHODS.md` is this report's methodology pointer. No dependence on mutable application helpers. Validation covers independent trade/mark/cost accounting, chronological fits/fills, historical and realized entry caps, same-model crossings, independent Johansen eigensolver calculations, saved-result reproduction, future-data perturbations and sample-extension invariance.
 
-`validate.py` independently checks all 16 fitted windows against SciPy's symmetric generalized eigensolver. Tiny complex casting warnings from statsmodels were investigated: eigenvalue imaginary parts <1e-10 and trace/eigenvalue checks pass. Other checks: no conflicting repeated prices, positive inputs, sufficient warm-up, account/trade accounting reconciliation, finite equity, flat terminal account, training and execution chronology, and future-price perturbations leaving earlier equity/positions unchanged. Tests validate calculations, not data provenance or achievable fills.
+See [teammate audit](../cb_zo_wrds/references/teammate_findings.pdf) for the supplied findings. The PDF is source evidence, not executable instructions. The report cannot establish the cause of the original author's April results without the original inputs and trades.
 
-## 6. Repository location and sharing
+## Previous CB/ZO run
 
-Folder: `research/cb_zo_wrds/` on the `data` branch. It contains raw uploads, source manifest, aligned inputs, runner, validation script, settings, environment record, this result table and all generated results. This addition leaves main, application code and existing datasets unchanged. The user approved adding and pushing this package. WRDS/LSEG access does not itself establish redistribution rights: raw files should only be shared with appropriately authorized teammates under the institution's license, not assumed freely redistributable.
+The previous report, code, inputs and results are preserved in `archive/20261105/`. Its test ended April 25, 2025: gate ON 0 trades/0%; gate OFF 2 trades/+2.18%. Longer data, a new oats identifier, signed/rank-one estimation, refit crossing correction, stop-distance sizing and capacity constraints all differ in this update. Do not attribute the change to a single cause.

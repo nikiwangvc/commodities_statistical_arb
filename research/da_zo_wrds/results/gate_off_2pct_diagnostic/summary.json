@@ -1,0 +1,20 @@
+{
+  "start": "2023-11-20",
+  "end": "2026-04-02",
+  "observations": 594,
+  "total_return": 0.0007790140000001333,
+  "cagr": 0.0003292487422126289,
+  "sharpe": 0.29880959448322814,
+  "max_drawdown": -0.0014956373702078585,
+  "trades": 1,
+  "win_rate": 1.0,
+  "avg_hold": 1.0,
+  "costs": 2674.8599999999997,
+  "open_position": true,
+  "open_trade_pnl": 6784.6349999997765,
+  "pending_at_end": true,
+  "max_gross_nav": 0.03496628641173981,
+  "passes": 4,
+  "fits": 13,
+  "rejected": 6
+}

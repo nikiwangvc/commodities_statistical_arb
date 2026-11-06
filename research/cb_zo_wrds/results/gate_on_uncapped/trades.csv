@@ -1,0 +1,2 @@
+entry_date,exit_date,qty_a,qty_b,net_pnl,holding_days,roll_crossings,reason
+2025-12-05,2025-12-11,82.0,-365.0,264837.7875000015,6,0,mean_reversion

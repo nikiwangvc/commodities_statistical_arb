@@ -1,0 +1,3 @@
+variant,start,end,observations,total_return,cagr,sharpe,max_drawdown,trades,win_rate,avg_hold,total_cost,max_gross_nav,trades_crossing_roll
+report_gate_on,2023-11-20,2025-04-25,359,0.0,0.0,0.0,0.0,0,,,0.0,0.0,0
+gate_off_sensitivity,2023-11-20,2025-04-25,359,0.021844368750000065,0.015235118837592765,0.43642529395110924,-0.04834119351503685,2,1.0,42.0,53343.8125,0.517951525090777,2

@@ -1,0 +1,5 @@
+{
+  "raw/wrds_continuous.csv": "e09391d315f2ce3df70f646ec88c37e02da8fc4c60c4b80c196c3df37bd1e071",
+  "raw/individual_contracts_unit_reference.csv": "10b56df2365be1f7467127031684d18c20c4e0f67346385d5c183729caef9087",
+  "reference_commit": "f2ad8151c48e6dbc095f354be7b0ef8289401042"
+}

@@ -1,0 +1,131 @@
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:717: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr1[i] = -t * np.sum(tmp, 0)
+/workspace/.venvs/commodities/lib/python3.12/site-packages/statsmodels/tsa/vector_ar/vecm.py:718: ComplexWarning: Casting complex values to real discards the imaginary part
+  lr2[i] = -t * np.log(1 - a[i])
+             variant      start        end  observations  total_return     cagr   sharpe  max_drawdown  trades  win_rate  avg_hold  total_cost  max_gross_nav  trades_crossing_roll
+      report_gate_on 2023-11-20 2025-04-25           359      0.000000 0.000000 0.000000      0.000000       0       NaN       NaN      0.0000       0.000000                     0
+gate_off_sensitivity 2023-11-20 2025-04-25           359      0.021844 0.015235 0.436425     -0.048341       2       1.0      42.0  53343.8125       0.517952                     2
