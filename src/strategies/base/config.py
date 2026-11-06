@@ -32,3 +32,6 @@ class WFAStrategyConfig(StrategyConfig, frozen=True):
     halflife_filter_enabled: bool = True        # enable/disable half-life filtering
     rolling_window_days: int = 20               # window for half-life calculation
     max_halflife_days: int = 15                 # maximum allowed half-life for entry
+    # Entry caps (audits A11/A14). 0 = disabled = original behaviour.
+    max_gross_leverage: float = 0.0             # cap post-entry gross notional / NAV
+    max_volume_participation: float = 0.0       # cap each leg at this fraction of daily volume

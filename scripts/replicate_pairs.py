@@ -84,7 +84,7 @@ from src.engine.backtest.single_lag_runner import (  # noqa: E402
     create_backtest_engine,
     create_instruments_and_bars,
 )
-from src.engine.backtest.trade_extractor import extract_trades  # noqa: E402
+from src.engine.backtest.trade_extractor import extract_trades, extract_trades_from_fills  # noqa: E402
 from src.analysis.metrics import compute_metrics, trade_stats  # noqa: E402
 from src.strategies import WFABacktestStrategy, WFAStrategyConfig  # noqa: E402
 
@@ -125,6 +125,12 @@ class ReplicationStrategy(WFABacktestStrategy):
         self.unsubmitted: list[dict] = []
         self.paired_callbacks = 0
         self.nav_fallbacks = 0
+        self.rec_entry_caps: list[dict] = []
+        # {date: (volume_a, volume_b)}; only used when max_volume_participation > 0
+        self.daily_volumes: dict = {}
+
+    def _entry_daily_volumes(self, date_val):
+        return self.daily_volumes.get(date_val, (None, None))
 
     # ── data handling ──────────────────────────────────────────────────────
     def on_bar(self, bar: Bar) -> None:  # noqa: D401 - NautilusTrader hook
@@ -428,7 +434,16 @@ def run_pair(pair: dict, cfg: dict, prices_dir: str, out_dir: str) -> dict:
     sh_b.index = sh_b.index + shift
 
     fee, slippage = float(params.get("fee", 0.0)), float(params.get("slippage", 0.0))
-    venue_fee_model, instr_fee = configure_venue_fee_model(name, True, fee, slippage, initial_cash)
+    # A/B audit flags; every default reproduces the original T2 behaviour.
+    ab = dict(cfg.get("ab_flags", {}))
+    apply_slip = bool(ab.get("apply_slippage_fee", False))
+    max_lev = float(ab.get("max_gross_leverage", 0.0))
+    max_part = float(ab.get("max_volume_participation", 0.0))
+    if apply_slip:
+        venue_fee_model, instr_fee = configure_venue_fee_model(
+            name, True, fee, slippage, initial_cash, apply_futures_slippage=True)
+    else:
+        venue_fee_model, instr_fee = configure_venue_fee_model(name, True, fee, slippage, initial_cash)
     instr_a, instr_b, bars_a, bars_b, iid_a, iid_b = create_instruments_and_bars(
         sym_a, sym_b, mult_a, mult_b, sh_a, sh_b, True, 0, instr_fee)
 
@@ -457,8 +472,23 @@ def run_pair(pair: dict, cfg: dict, prices_dir: str, out_dir: str) -> dict:
         halflife_filter_enabled=bool(params["halflife_filter_enabled"]),
         rolling_window_days=int(params["rolling_window_days"]),
         max_halflife_days=int(params["max_halflife_days"]),
+        **({"max_gross_leverage": max_lev} if max_lev > 0.0 else {}),
+        **({"max_volume_participation": max_part} if max_part > 0.0 else {}),
     )
     strat = ReplicationStrategy(scfg, lag_ns=lag_ns, eval_start=eval_start)
+    volume_details = None
+    if max_part > 0.0:
+        vdir = ab.get("volume_dir") or prices_dir
+        vols = {}
+        volume_details = {}
+        for sym in (sym_a, sym_b):
+            vpath = os.path.join(vdir, f"{sym}_unadjusted.csv")
+            vdf = pd.read_csv(vpath, usecols=["date", "volume"])
+            vols[sym] = {pd.Timestamp(d).date(): float(v) for d, v in zip(vdf["date"], vdf["volume"])}
+            volume_details[sym] = {"path": vpath, "sha256": _sha256(vpath)}
+        strat.daily_volumes = {
+            d.date(): (vols[sym_a].get(d.date()), vols[sym_b].get(d.date())) for d in df_a.index
+        }
     engine.add_strategy(strat)
 
     log.info("%s: running native engine on %d paired observations", name, len(df_a))
@@ -486,6 +516,8 @@ def run_pair(pair: dict, cfg: dict, prices_dir: str, out_dir: str) -> dict:
 
     trades = _completed_trades(nt_pos)
     trades.to_csv(os.path.join(out_dir, "trades.csv"), index=False)
+    if max_lev > 0.0 or max_part > 0.0:
+        pd.DataFrame(strat.rec_entry_caps).to_csv(os.path.join(out_dir, "entry_caps.csv"), index=False)
 
     equity = pd.Series(eq_df["equity"].values, index=pd.to_datetime(eq_df["date"]), name="equity")
     sig_trades = extract_trades(strat.rec_signals, equity)
@@ -556,6 +588,42 @@ def run_pair(pair: dict, cfg: dict, prices_dir: str, out_dir: str) -> dict:
         "repo_compute_metrics": compute_metrics(equity),
         "repo_trade_stats_signal_based": trade_stats(sig_trades),
     }
+    if ab:
+        summary["ab_flags"] = ab
+        summary["configured_slippage_applied"] = apply_slip
+        if apply_slip:
+            summary["configured_slippage_note"] = (
+                "A07 flag on: PerContractPlusNotionalSlippageFeeModel charges fee/contract + "
+                "slippage x fill notional (qty*px*multiplier) on every fill, booked as commission.")
+            summary["slippage_usd"] = commissions - fee * contract_sides
+            summary["per_contract_fees_usd"] = fee * contract_sides
+    if bool(ab.get("trade_pnl_from_fills", False)):
+        ft = extract_trades_from_fills(fills_df, {str(iid_a): mult_a, str(iid_b): mult_b})
+        ft.to_csv(os.path.join(out_dir, "trades_from_fills.csv"), index=False)
+        n_ft = int(len(ft))
+        st = summary["repo_trade_stats_signal_based"]
+        summary["a03_trade_pnl"] = {
+            "fill_based_trades": n_ft,
+            "fill_based_wins": int((ft["net_pnl"] > 0).sum()) if n_ft else 0,
+            "fill_based_win_rate": float((ft["net_pnl"] > 0).mean()) if n_ft else None,
+            "fill_based_net_pnl_sum": float(ft["net_pnl"].sum()) if n_ft else 0.0,
+            "fill_based_net_pnl": [float(x) for x in ft["net_pnl"]],
+            "equity_based_trades": st.get("n_trades"),
+            "equity_based_win_rate": st.get("win_rate"),
+            "equity_based_pnl": [float(x) for x in sig_trades["pnl"]] if len(sig_trades) else [],
+            "native_position_win_rate": summary["win_rate"],
+            "reconciliation_final_cash_minus_initial": float(eq_df["cash"].iloc[-1]) - initial_cash,
+        }
+    if max_lev > 0.0 or max_part > 0.0:
+        summary["entry_caps"] = {
+            "max_gross_leverage": max_lev, "max_volume_participation": max_part,
+            "volume_source": volume_details,
+            "volume_basis": "signal-date (source date D) volume of the held contract from <SYM>_unadjusted.csv; "
+                            "fill is at the next paired close",
+            "capped_entries": int(sum(1 for r in strat.rec_entry_caps if r["scale"] < 1.0 and not r["cancelled"])),
+            "cancelled_entries": int(sum(1 for r in strat.rec_entry_caps if r["cancelled"])),
+            "events": strat.rec_entry_caps,
+        }
     _write_json(os.path.join(out_dir, "summary.json"), summary)
     return {"summary": summary, "input_details": input_details}
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import logging
+import math
 
 from src.engine.data.math_utils import dollar_neutral_qty
 from src.engine.data.halflife import calculate_rolling_halflife_with_alpha
@@ -224,5 +225,61 @@ class SignalExecutionMixin:
                 )
                 return
 
+        # 7b. Optional entry caps (A11/A14); skipped entirely when disabled.
+        if self.config.max_gross_leverage > 0.0 or self.config.max_volume_participation > 0.0:
+            capped = self._apply_entry_caps(qty_a, qty_b, nav, price_a, price_b, date_val, z)
+            if capped is None:
+                return
+            qty_a, qty_b = capped
+
         # 8. Enter
         self._enter_tranche(direction, qty_a, qty_b, date_val, z, price_a, price_b)
+
+    def _entry_daily_volumes(self, date_val) -> tuple[float | None, float | None]:
+        """Daily contract volume of (leg A, leg B) known at ``date_val``.
+
+        Base strategy has no volume feed and returns (None, None), which leaves
+        the volume cap inactive.  Subclasses override this to enable it.
+        """
+        return None, None
+
+    def _apply_entry_caps(self, qty_a, qty_b, nav, price_a, price_b, date_val, z):
+        """Scale an entry down to the gross-leverage / volume caps.
+
+        Both legs are scaled by one common factor (hedge ratio kept), then
+        rounded down to whole contracts when ``integer_qty``.  The excess is
+        cancelled; if a leg falls below one contract the entry is cancelled
+        (returns None).  Exits are never capped.
+        """
+        gross = abs(qty_a) * price_a * self.config.mult_a + abs(qty_b) * price_b * self.config.mult_b
+        scale, binding = 1.0, []
+        if self.config.max_gross_leverage > 0.0 and gross > 0.0 and nav > 0.0:
+            s_lev = self.config.max_gross_leverage * nav / gross
+            if s_lev < scale:
+                scale, binding = s_lev, binding + ["gross_leverage"]
+        vol_a = vol_b = None
+        if self.config.max_volume_participation > 0.0:
+            vol_a, vol_b = self._entry_daily_volumes(date_val)
+            for leg, q, v in (("a", qty_a, vol_a), ("b", qty_b, vol_b)):
+                if v is None or q <= 0.0:
+                    continue
+                s_vol = self.config.max_volume_participation * float(v) / q
+                if s_vol < scale:
+                    scale, binding = s_vol, binding + [f"volume_{leg}"]
+        new_a, new_b = qty_a * min(scale, 1.0), qty_b * min(scale, 1.0)
+        if self.config.integer_qty:
+            new_a, new_b = float(math.floor(new_a + 1e-9)), float(math.floor(new_b + 1e-9))
+        cancelled = (new_a < 1.0 or new_b < 1.0) if self.config.integer_qty else (new_a <= 0.0 or new_b <= 0.0)
+        if not hasattr(self, "rec_entry_caps"):
+            self.rec_entry_caps = []
+        self.rec_entry_caps.append({
+            "date": str(date_val), "z": z, "nav": nav,
+            "qty_a_uncapped": qty_a, "qty_b_uncapped": qty_b,
+            "gross_uncapped": gross, "lev_uncapped": gross / nav if nav else float("nan"),
+            "vol_a": vol_a, "vol_b": vol_b, "scale": scale, "binding": "+".join(binding),
+            "qty_a": 0.0 if cancelled else new_a, "qty_b": 0.0 if cancelled else new_b,
+            "cancelled": bool(cancelled),
+        })
+        if cancelled:
+            return None
+        return new_a, new_b

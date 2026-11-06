@@ -55,10 +55,26 @@ def configure_venue_fee_model(
     use_futures: bool,
     raw_fee: float,
     raw_slippage: float,
-    initial_cash: float
+    initial_cash: float,
+    apply_futures_slippage: bool = False,
 ) -> tuple[Any, Decimal | None]:
-    """Configure fee model and calculate instrument fee."""
-    if use_futures:
+    """Configure fee model and calculate instrument fee.
+
+    ``apply_futures_slippage`` (audit A07, default False = original behaviour):
+    when True on the futures path, the venue fee model also charges
+    ``raw_slippage`` x fill notional on every fill.  When False the original
+    ``PerContractFeeModel`` is used and the slippage is not charged.
+    """
+    if use_futures and apply_futures_slippage:
+        from src.engine.backtest.fee_models import PerContractPlusNotionalSlippageFeeModel
+        venue_fee_model = PerContractPlusNotionalSlippageFeeModel(Money(raw_fee, USD), raw_slippage)
+        # instrument fee kept as on the original path (unused by this fee model)
+        instr_fee = Decimal(str(raw_slippage)) if raw_slippage > 0.0 else None
+        log.info(
+            "%s: fee_model=PerContractPlusNotionalSlippageFeeModel(%.2f USD/contract + %.4f%% of notional)",
+            lag_name, raw_fee, raw_slippage * 100,
+        )
+    elif use_futures:
         venue_fee_model = PerContractFeeModel(Money(raw_fee, USD))
         instr_fee = Decimal(str(raw_slippage)) if raw_slippage > 0.0 else None
         log.info(
