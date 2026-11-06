@@ -1,0 +1,60 @@
+{
+  "name": "pdf14_cb_csc_zo",
+  "purpose": "Native-engine replication of the Portfolio Strategy Performance Report (2026-04-23) rows CB/CSC and CSC/ZO. Targets and verbatim quotes: doc/replication/pdf14_targets_cb_csc_zo.md. Run with scripts/replicate_pairs.py.",
+  "evaluation_start": "2023-11-20",
+  "evaluation_end": "2026-04-10",
+  "warmup_observations": 199,
+  "publication_lag_days": 1,
+  "drop_weekend_rows": true,
+  "initial_cash": 10000000.0,
+  "params": {
+    "in_sample": 200,
+    "out_of_sample": 50,
+    "johansen_filter": true,
+    "johansen_cv": 95,
+    "entry_z": 2,
+    "exit_z": 0.5,
+    "stop_loss_z": 4.0,
+    "fee": 2,
+    "slippage": 0.003,
+    "risk_pct": 0.05,
+    "max_holding_period_days": 40,
+    "halflife_filter_enabled": true,
+    "rolling_window_days": 20,
+    "max_halflife_days": 15
+  },
+  "pairs": [
+    {"name": "CBCSC", "assets": ["CB", "CSC"], "multipliers": [20000.0, 20000.0]},
+    {"name": "CSCZO", "assets": ["CSC", "ZO"], "multipliers": [20000.0, 5000.0]}
+  ],
+  "provenance": {
+    "evaluation_start": "pdf p.2: 'Data spans November 20, 2023, to April 10, 2026 (612 Days).'",
+    "evaluation_end": "pdf p.2 (same sentence)",
+    "initial_cash": "pdf p.1 'Initial Capital: $10,000,000'; p.2 'Initial Cash $10,000,000'. ASSUMPTION on use: each pair runs alone in its own $10m reference account (other sleeves inactive cash), as in the prior zs_zw/gc_gc2 replications; the PDF pair-return denominator is not stated.",
+    "params.in_sample": "pdf p.3 '200-day estimation window'",
+    "params.out_of_sample": "pdf p.3 '50-day trading (out-of-sample) window'",
+    "params.johansen_filter": "pdf p.3 re-estimation rule: no trades in the trading window after a failed Johansen test",
+    "params.johansen_cv": "ASSUMPTION: repo default (backtest_params_future.json) 95; PDF silent",
+    "params.entry_z": "pdf p.3 '|z| > 2'. ASSUMPTION on mechanics: native crossover entry (prev |z| > 2, current back inside) is taken as the 'signs of mean reversion' condition",
+    "params.exit_z": "ASSUMPTION: repo default 0.5; PDF names a take-profit but gives no level",
+    "params.stop_loss_z": "pdf p.3 '4-sigma'. ASSUMPTION on mechanics: native |z|>4 on the spread level, not the PDF's 'spread return distribution'",
+    "params.fee": "ASSUMPTION: repo default $2 per contract side; the PDF defers to 'the configuration in the config folder'",
+    "params.slippage": "ASSUMPTION: repo default 0.003, kept verbatim; NOT charged by the native PerContractFeeModel (see doc section 3.6)",
+    "params.risk_pct": "pdf p.1 '5% Fixed Risk Per Trade'; p.3 'maximum loss per trade (at stop-loss) is limited to 5% of portfolio capital'. Native formula notional_a = NAV*0.05/((4-2)*sigma)",
+    "params.max_holding_period_days": "pdf p.3 'after 40 days'. ASSUMPTION: native calendar days",
+    "params.halflife_filter_enabled": "ASSUMPTION: repo default true; PDF silent",
+    "params.rolling_window_days": "ASSUMPTION: repo default 20",
+    "params.max_halflife_days": "ASSUMPTION: repo default 15",
+    "warmup_observations": "ASSUMPTION (prior-replication protocol): 199 pre-evaluation paired observations, so the native first 200-bar fit includes the first evaluation observation",
+    "publication_lag_days": "ASSUMPTION (prior-replication protocol): source date D becomes available at D+1 00:00 UTC; orders frozen at the signal, filled at the next paired close",
+    "drop_weekend_rows": "ASSUMPTION (prior-replication protocol): Saturday/Sunday rows excluded, no merging or filling; no attempt to force 612 observations",
+    "pairs.order": "ASSUMPTION: leg A / leg B follow the printed pair order (CB/CSC, CSC/ZO)",
+    "pairs.multipliers": "ASSUMPTION: src/config/universe_future.json (CB 20000, CSC 20000, ZO 5000). KNOWN UNIT ISSUE (T1, recorded, not fixed in T2): Databento CB and ZO are quoted in US cents, so their USD point values are 200 and 50; CSC 20000 is correct. T3 owns the fix."
+  },
+  "not_implemented": [
+    "6% monthly portfolio drawdown limit (pdf p.1/p.2): no implementation exists in the repo backtest code, and the other sleeves are unavailable",
+    "overnight financing (pdf p.3): no native financing model or config value",
+    "slippage: the configured value is not applied by the native futures fee model",
+    "the other 12 PDF pairs / shared-account portfolio effects"
+  ]
+}
