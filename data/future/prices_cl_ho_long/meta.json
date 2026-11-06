@@ -1,0 +1,22 @@
+{
+  "CL": {
+    "bbg": "CL",
+    "point_value_usd": 1000,
+    "category": "Energy_Metals",
+    "start": "2019-01-01",
+    "end": "2026-10-30",
+    "n_days": 1788,
+    "rolls_per_year": 10.6,
+    "switch_check": 0.59
+  },
+  "HO": {
+    "bbg": "HO",
+    "point_value_usd": 42000,
+    "category": "Energy_Metals",
+    "start": "2019-01-01",
+    "end": "2026-10-30",
+    "n_days": 1991,
+    "rolls_per_year": 11.6,
+    "switch_check": 0.527
+  }
+}

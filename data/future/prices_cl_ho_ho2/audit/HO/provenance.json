@@ -1,0 +1,21 @@
+{
+  "builder": "scripts/build_cl_ho_ho2_prices.py",
+  "builder_sha256": "dc7f04f7884ce9da97524deb64a6ae92fd59243c097d2725521dc1ab80dad82c",
+  "source_files": {
+    "definition": "data/future/raw/databento_pdf14/HO/definition_d6b161c529bd2054.csv.gz",
+    "ohlcv-1d": "data/future/raw/databento_pdf14/HO/ohlcv-1d_17050ff459a39204.csv.gz"
+  },
+  "source_sha256": {
+    "definition": "6fe449dc4da9aa06037b8cefb1772a9201855e64e6361d40a3d8b73a998ce15b",
+    "ohlcv-1d": "e10808254e62c1686ecbb41b0ba92f79a3b9711887447924a89b7d64013b1c3c"
+  },
+  "requested_start": "2023-01-01",
+  "requested_end_inclusive": "2026-04-10",
+  "roll_days": 5,
+  "max_anchor_age_days": 7,
+  "volume_window_days": 60,
+  "outputs": {
+    "front": "HO",
+    "back": "HO2"
+  }
+}

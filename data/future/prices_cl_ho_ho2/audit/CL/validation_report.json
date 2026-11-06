@@ -1,0 +1,43 @@
+{
+  "all_checks_passed": true,
+  "paired_observations": 1018,
+  "start": "2023-01-03",
+  "end": "2026-04-10",
+  "same_contract_dates": 0,
+  "maximum_adjustment_rounding_error": 4.999443916631208e-07,
+  "contract_change_records_including_initialization": 80,
+  "excluded_source_dates": 1,
+  "CL_contracts_used": 40,
+  "CL2_contracts_used": 40,
+  "warmup_observations_before_2023_11_20": 274,
+  "observations_from_2023_11_20": 744,
+  "prefix_invariance_tests": [
+    {
+      "cutoff_inclusive": "2023-11-20",
+      "exact_prefix_match": true,
+      "paired_rows": 275
+    },
+    {
+      "cutoff_inclusive": "2024-06-30",
+      "exact_prefix_match": true,
+      "paired_rows": 463
+    },
+    {
+      "cutoff_inclusive": "2025-12-31",
+      "exact_prefix_match": true,
+      "paired_rows": 933
+    }
+  ],
+  "raw_definition_records": 133414,
+  "raw_price_records": 20033,
+  "known_outright_instrument_ids": 169,
+  "output_sha256": {
+    "CL.csv": "f5e6edd0ac4ed4272a1eb4c3d51c52c9225059e1dce5eb662b8558d832e989ec",
+    "audit/CL/contract_mapping.csv": "a66c704465e7fe1939baaf595977ec8734e7549fd4dde0dd616fcf4e4d8f52b9",
+    "audit/CL/roll_events.csv": "6be7e82c5d322eb3b0e83843380f71d2574915303213d9a7a3f16b561eff7ca5",
+    "audit/CL/contract_schedule.csv": "bc8804bafd1de1195b74d6585ab51619392947ac32cda7d81472738c1e502e97",
+    "audit/CL/excluded_dates.csv": "78b97f4ae4a6649342705deee70614c3619c6d0ad0b807308d46fd29f86c055b",
+    "audit/CL/contract_catalog.csv": "06bd8ceab6ddd7588c10cc4b015c170110b7e48da04b454f0af58da8bc125a78",
+    "audit/CL/price_units.json": "168a0811aa08f04ab52740cbbb71b8b111d77f62028f87d95fdb32630213a883"
+  }
+}

@@ -1,0 +1,4 @@
+signal_date,quantity_a,quantity_b,gross_notional_to_nav,formula_verified,native_fills_match
+2023-12-21,85.0,23.0,0.9621654045,True,True
+2025-01-17,144.0,47.0,1.9216490301839726,True,True
+2025-03-07,172.0,55.0,1.921452820707343,True,True

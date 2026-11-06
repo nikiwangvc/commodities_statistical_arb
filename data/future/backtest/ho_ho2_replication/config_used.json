@@ -1,0 +1,47 @@
+{
+  "pair": "HO/HO2",
+  "lag_name": "HOHO2",
+  "assets": [
+    "HO",
+    "HO2"
+  ],
+  "multipliers": [
+    42000.0,
+    42000.0
+  ],
+  "output_dir": "data/future/backtest/ho_ho2_replication",
+  "reported_reference": {
+    "source": "doc/Portfolio Strategy Performance Report.pdf, section 3",
+    "apy": 0.115,
+    "total_return": 0.288,
+    "sharpe": 1.07,
+    "max_drawdown": -0.05,
+    "completed_spread_trades": 6,
+    "win_rate": 1.0,
+    "avg_hold_days": 9.5
+  },
+  "units": "HO and HO2: USD/gal x 42,000 gal; HO2 is always a different, later contract than HO.",
+  "evaluation_start": "2023-11-20",
+  "evaluation_end": "2026-04-10",
+  "initial_reference_capital": 10000000.0,
+  "parameter_overrides": {
+    "johansen_filter": true,
+    "risk_pct": 0.05
+  },
+  "capital_interpretation": "A $10m reference account with only this pair active; risk uses 5% of current account NAV (report setting).",
+  "calendar": "Monday-Friday UTC dates on which both legs have a bar. Sunday UTC rows (CME Sunday-evening session) are excluded as separate observations; nothing is merged or forward-filled.",
+  "warmup": "199 observations before 2023-11-20; the native estimator first fits 200 completed observations including the first evaluation bar, then every 50 observations (deferred while a position is open, as in the original code).",
+  "execution": "Timing-corrected strategy (strategy.py): act only when both legs show the same completed day; orders decided on day D fill at the next paired close. NautilusTrader handles all matching and accounting.",
+  "assumptions": [
+    "Repo parameters where the report is silent: entry 2, exit 0.5, stop 4, 40-calendar-day hold, Johansen 95%, 20-observation half-life filter with 15-day maximum",
+    "Report overrides: johansen_filter true, risk_pct 0.05",
+    "$2 per contract side; the configured 0.003 slippage is not applied by the repo's PerContractFeeModel",
+    "Forward-ratio-adjusted continuous prices; P&L excludes real roll transactions",
+    "No 6% monthly portfolio gate, financing or margin model"
+  ],
+  "backtest_runs": 1,
+  "parameter_search": false,
+  "broker_connections": false,
+  "data_downloads": false,
+  "inputs": "data/future/prices_cl_ho_ho2/{HO,HO2}.csv from scripts/build_cl_ho_ho2_prices.py"
+}

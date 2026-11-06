@@ -1,0 +1,14 @@
+{
+  "CL": {
+    "contract_days_compared": 3057,
+    "close_identical_share": 1.0,
+    "volume_identical_share": 1.0,
+    "max_abs_close_difference": 0.0
+  },
+  "HO": {
+    "contract_days_compared": 3052,
+    "close_identical_share": 1.0,
+    "volume_identical_share": 1.0,
+    "max_abs_close_difference": 0.0
+  }
+}

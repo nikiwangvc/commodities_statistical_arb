@@ -1,0 +1,12 @@
+{
+  "CL": {
+    "symbol": "CL",
+    "point_value_usd": 1000,
+    "category": "Energy_Metals"
+  },
+  "HO": {
+    "symbol": "HO",
+    "point_value_usd": 42000,
+    "category": "Energy_Metals"
+  }
+}
