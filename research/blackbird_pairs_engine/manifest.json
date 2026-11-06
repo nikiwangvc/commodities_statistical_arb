@@ -1,0 +1,63 @@
+{
+  "original_engine": "src.engine.backtest.single_lag.run_single_lag",
+  "source_configuration": "src/config/backtest_params_future.json",
+  "source_configuration_sha256": "be72d66a72701342abeb416e9f701bf72b2381e5691a1fcca01f4a5ad1926d1d",
+  "unmodified_parameters": {
+    "in_sample": 200,
+    "out_of_sample": 50,
+    "johansen_filter": false,
+    "johansen_cv": 95,
+    "entry_z": 2,
+    "exit_z": 0.5,
+    "stop_loss_z": 4.0,
+    "fee": 2,
+    "slippage": 0.003,
+    "risk_pct": 0.03,
+    "max_holding_period_days": 40,
+    "halflife_filter_enabled": true,
+    "rolling_window_days": 20,
+    "max_halflife_days": 15
+  },
+  "original_engine_not_modified": true,
+  "execution_warning": "ORIGINAL ENGINE USES SYNTHETIC PER-SYMBOL FUTURES, NOT EXPIRY-SPECIFIC CONTRACTS. ENGINE PNL IS NOT VERIFIED REAL DATED-FUTURES PNL.",
+  "pairs": {
+    "CSC_ZO": {
+      "aligned_days": 785,
+      "start": "2023-01-03",
+      "end": "2026-04-10",
+      "multipliers": [
+        20000.0,
+        5000.0
+      ],
+      "source_sha256": {
+        "CSC": "db2901b78bb43c84f926a88a809b4f0afbc714a6403d6f3302d7c43468e8f683",
+        "ZO": "fbf6931a636c66c77e510256972b4423d5edfc1a11623e9e7a4ba64a93ded27b"
+      },
+      "roll_counts": {
+        "CSC": 30,
+        "ZO": 16
+      },
+      "status": "native_engine_completed_diagnostic_only",
+      "native_summary_path": "research/blackbird_pairs_engine/CSC_ZO/native_summary.json"
+    },
+    "CT_ZO": {
+      "aligned_days": 813,
+      "start": "2023-01-03",
+      "end": "2026-04-10",
+      "multipliers": [
+        50000.0,
+        5000.0
+      ],
+      "source_sha256": {
+        "CT": "488e424e5177499c4be60ee54ae7be0a300d35b3d223d7fd7396b386d577d043",
+        "ZO": "fbf6931a636c66c77e510256972b4423d5edfc1a11623e9e7a4ba64a93ded27b"
+      },
+      "roll_counts": {
+        "CT": 14,
+        "ZO": 16
+      },
+      "status": "native_engine_completed_diagnostic_only",
+      "native_summary_path": "research/blackbird_pairs_engine/CT_ZO/native_summary.json"
+    }
+  }
+}
