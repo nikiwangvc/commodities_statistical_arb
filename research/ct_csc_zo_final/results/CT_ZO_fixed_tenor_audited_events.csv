@@ -1,0 +1,5 @@
+date,action,leg,contracts,transaction_cost,trade_pnl_usd,hold_days,side
+2026-02-10,entry,pair,1/1,141.175,,,long spread
+2026-02-13,exit,pair,,143.6425,-537.3175000000047,3.0,pre_roll_liquidation
+2026-02-23,entry,pair,1/1,150.76749999999998,,,long spread
+2026-03-26,exit,pair,,156.5875,432.6450000000041,31.0,

@@ -1,0 +1,16 @@
+{
+  "in_sample": 200,
+  "out_of_sample": 50,
+  "johansen_filter": false,
+  "johansen_cv": 95,
+  "entry_z": 2,
+  "exit_z": 0.5,
+  "stop_loss_z": 4.0,
+  "fee": 2,
+  "slippage": 0.003,
+  "risk_pct": 0.03,
+  "max_holding_period_days": 40,
+  "halflife_filter_enabled": true,
+  "rolling_window_days": 20,
+  "max_halflife_days": 15
+}

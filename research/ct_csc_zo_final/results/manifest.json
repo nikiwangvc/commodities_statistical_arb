@@ -1,0 +1,26 @@
+{
+  "type": "research_proxy_audit_not_Nour_native_engine",
+  "source": "CT_CSC_ZO_FINAL_UPLOAD/research/ct_csc_zo_final/code/run_all.py",
+  "configuration": {
+    "in_sample": 200,
+    "out_of_sample": 50,
+    "johansen_filter": false,
+    "johansen_cv": 95,
+    "entry_z": 2,
+    "exit_z": 0.5,
+    "stop_loss_z": 4.0,
+    "fee": 2,
+    "slippage": 0.003,
+    "risk_pct": 0.03,
+    "max_holding_period_days": 40,
+    "halflife_filter_enabled": true,
+    "rolling_window_days": 20,
+    "max_halflife_days": 15
+  },
+  "inputs": {
+    "CSC": "db2901b78bb43c84f926a88a809b4f0afbc714a6403d6f3302d7c43468e8f683",
+    "ZO": "fbf6931a636c66c77e510256972b4423d5edfc1a11623e9e7a4ba64a93ded27b",
+    "CT": "488e424e5177499c4be60ee54ae7be0a300d35b3d223d7fd7396b386d577d043"
+  },
+  "warning": "Baseline results use research-proxy swap approximations. Corrected runs reject unverifiable active rolls. No result can be claimed as live executable fill or proprietary BlackBird replication."
+}
