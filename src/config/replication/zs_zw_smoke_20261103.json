@@ -1,0 +1,29 @@
+{
+  "name": "zs_zw_smoke_20261103",
+  "purpose": "Smoke test of scripts/replicate_pairs.py against data/future/backtest/zs_zw_report_replication_20261103 on origin/test. Values copied from that run's config_used.json / params_used.json.",
+  "evaluation_start": "2023-11-20",
+  "evaluation_end": "2026-04-10",
+  "warmup_observations": 199,
+  "publication_lag_days": 1,
+  "drop_weekend_rows": true,
+  "initial_cash": 10000000.0,
+  "params": {
+    "in_sample": 200,
+    "out_of_sample": 50,
+    "johansen_filter": true,
+    "johansen_cv": 95,
+    "entry_z": 2,
+    "exit_z": 0.5,
+    "stop_loss_z": 4.0,
+    "fee": 2,
+    "slippage": 0.003,
+    "risk_pct": 0.05,
+    "max_holding_period_days": 40,
+    "halflife_filter_enabled": true,
+    "rolling_window_days": 20,
+    "max_halflife_days": 15
+  },
+  "pairs": [
+    {"name": "ZSZW", "assets": ["ZS", "ZW"], "multipliers": [50.0, 50.0]}
+  ]
+}
