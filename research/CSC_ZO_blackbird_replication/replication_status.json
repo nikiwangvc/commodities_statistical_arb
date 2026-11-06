@@ -1,0 +1,37 @@
+{
+  "classification": "BLACKBIRD_PROJECT_PROPOSAL_QUANT_SCREEN_ONLY_NOT_FULL_PROPRIETARY_REPLICATION",
+  "aligned_days": 785,
+  "start": "2023-01-03",
+  "end": "2026-04-10",
+  "is_days": 252,
+  "oos_days": 63,
+  "zscore_window": 60,
+  "entry_abs_z": 2.0,
+  "half_life_range_days": [
+    10.0,
+    30.0
+  ],
+  "walk_forward_windows": 9,
+  "johansen_99pct_pass_windows": 0,
+  "johansen_95pct_rank0_reject_windows": 3,
+  "johansen_99pct_rank0_reject_windows": 0,
+  "no_trade_baseline_gross_return": 0.0,
+  "sharpe_if_no_trades": "undefined (no return variation)",
+  "signal_candidates": 0,
+  "contract_switches_on_aligned_days": {
+    "CSC": 30,
+    "ZO": 16
+  },
+  "rolls_missing_same_day_old_quote_in_full_data": {
+    "CSC": 29,
+    "ZO": 16
+  },
+  "total_return": null,
+  "sharpe": null,
+  "max_drawdown": null,
+  "win_rate": null,
+  "why_no_pnl": "No candidate entries passed the team-proposal 99% Johansen screen; thus no positions in this strict quantitative-only screen. Actual proprietary Blackbird trading, transaction prices, and discretionary COT/USDA veto cannot be replicated from these inputs.",
+  "qualitative_filter": "NOT IMPLEMENTED: historical as-of COT and WASDE/USDA unavailable",
+  "methodology": "Team proposal: 99% Johansen rank test, 60 day causal zscore, entry |z|>=2, half-life 10-30 days, 252/63 approximate 12m/3m walk-forward. Additional simplification: causal return-linked price signals, not genuine backadjustment.",
+  "important_scope": "Team project-proposal quant screening only; not actual Blackbird positions or true proprietary investment decisions."
+}
