@@ -1,0 +1,40 @@
+2026-11-06 10:29:34,114 WARNING matplotlib.font_manager Matplotlib is building the font cache; this may take a moment.
+2026-11-06 10:29:39,987 INFO matplotlib.font_manager Failed to extract font properties from /System/Library/Fonts/Supplemental/NISC18030.ttf: Non-scalable fonts are not supported
+2026-11-06 10:29:40,004 INFO matplotlib.font_manager Failed to extract font properties from /System/Library/Fonts/LastResort.otf: tuple indices must be integers or slices, not str
+2026-11-06 10:29:40,071 INFO matplotlib.font_manager Failed to extract font properties from /System/Library/PrivateFrameworks/FontServices.framework/Resources/Reserved/PingFangUI.ttc: FT_Open_Face (ft2font.cpp line 200) failed with error 0x02: unknown file format
+2026-11-06 10:29:40,081 INFO matplotlib.font_manager Failed to extract font properties from /System/Library/Fonts/Apple Color Emoji.ttc: Non-scalable fonts are not supported
+2026-11-06 10:29:40,191 INFO matplotlib.font_manager generated new fontManager
+2026-11-06 10:29:40,323 INFO research.cl_ho_ho2_replication.single_lag WFA backtest: HOHO2  (HO / HO2)
+2026-11-06 10:29:40,329 INFO src.engine.backtest.single_lag_runner HOHO2: fee_model=PerContractFeeModel(2.00 USD/contract), slippage=0.3000%
+2026-11-06 10:29:40,379 INFO src.strategies.base.estimation WFA re-estimate at bar 200: β=1.0405  μ=-0.0211  σ=0.011823
+2026-11-06 10:29:40,406 INFO src.strategies.base.estimation WFA re-estimate at bar 250: β=1.0289  μ=-0.0030  σ=0.007482
+2026-11-06 10:29:40,406 INFO src.strategies.base.estimation Johansen filter: window SKIPPED at bar 250 — trace=13.5057  cv_95=15.4943
+2026-11-06 10:29:40,432 INFO src.strategies.base.estimation WFA re-estimate at bar 300: β=0.6224  μ=0.4880  σ=0.025460
+2026-11-06 10:29:40,432 INFO src.strategies.base.estimation Johansen filter: window SKIPPED at bar 300 — trace=12.2508  cv_95=15.4943
+2026-11-06 10:29:40,458 INFO src.strategies.base.estimation WFA re-estimate at bar 350: β=4.5366  μ=-4.2714  σ=0.181242
+2026-11-06 10:29:40,458 INFO src.strategies.base.estimation Johansen filter: window SKIPPED at bar 350 — trace=11.2918  cv_95=15.4943
+2026-11-06 10:29:40,484 INFO src.strategies.base.estimation WFA re-estimate at bar 400: β=17.7740  μ=-19.9361  σ=0.789258
+2026-11-06 10:29:40,484 INFO src.strategies.base.estimation Johansen filter: window SKIPPED at bar 400 — trace=8.9545  cv_95=15.4943
+2026-11-06 10:29:40,509 INFO src.strategies.base.estimation WFA re-estimate at bar 450: β=0.9707  μ=0.0383  σ=0.014021
+2026-11-06 10:29:40,509 INFO src.strategies.base.estimation Johansen filter: window SKIPPED at bar 450 — trace=12.6713  cv_95=15.4943
+2026-11-06 10:29:40,536 INFO src.strategies.base.estimation WFA re-estimate at bar 500: β=1.0266  μ=-0.0317  σ=0.001581
+2026-11-06 10:29:40,564 INFO src.strategies.base.estimation WFA re-estimate at bar 550: β=1.3501  μ=-0.3833  σ=0.019752
+2026-11-06 10:29:40,564 INFO src.strategies.base.estimation Johansen filter: window SKIPPED at bar 550 — trace=8.1046  cv_95=15.4943
+2026-11-06 10:29:40,590 INFO src.strategies.base.estimation WFA re-estimate at bar 600: β=0.3487  μ=0.6993  σ=0.032884
+2026-11-06 10:29:40,590 INFO src.strategies.base.estimation Johansen filter: window SKIPPED at bar 600 — trace=6.4539  cv_95=15.4943
+2026-11-06 10:29:40,615 INFO src.strategies.base.estimation WFA re-estimate at bar 650: β=1.4933  μ=-0.5223  σ=0.027656
+2026-11-06 10:29:40,615 INFO src.strategies.base.estimation Johansen filter: window SKIPPED at bar 650 — trace=5.7947  cv_95=15.4943
+2026-11-06 10:29:40,642 INFO src.strategies.base.estimation WFA re-estimate at bar 700: β=1.3255  μ=-0.3374  σ=0.018973
+2026-11-06 10:29:40,642 INFO src.strategies.base.estimation Johansen filter: window SKIPPED at bar 700 — trace=11.4488  cv_95=15.4943
+2026-11-06 10:29:40,668 INFO src.strategies.base.estimation WFA re-estimate at bar 750: β=1.1202  μ=-0.1007  σ=0.006917
+2026-11-06 10:29:40,699 INFO src.strategies.base.estimation WFA re-estimate at bar 801: β=1.1432  μ=-0.1265  σ=0.007839
+2026-11-06 10:29:40,699 INFO src.strategies.base.position Beta updated after position close at bar 801
+2026-11-06 10:29:41,009 INFO src.engine.backtest.single_lag_runner Chart saved → /Users/zhh/Desktop/mia_repo/data/future/backtest/ho_ho2_replication/native/HOHO2_wfa.png
+2026-11-06 10:29:41,068 INFO research.cl_ho_ho2_replication.single_lag [HOHO2]  Returns Volatility (252 days):  0.03904314234423255
+2026-11-06 10:29:41,068 INFO research.cl_ho_ho2_replication.single_lag [HOHO2]  Average (Return):               -5.904075359065557e-06
+2026-11-06 10:29:41,068 INFO research.cl_ho_ho2_replication.single_lag [HOHO2]  Average Loss (Return):          -0.013679952750621375
+2026-11-06 10:29:41,068 INFO research.cl_ho_ho2_replication.single_lag [HOHO2]  Average Win (Return):           0.037683391410235356
+2026-11-06 10:29:41,068 INFO research.cl_ho_ho2_replication.single_lag [HOHO2]  Sharpe Ratio (252 days):        -0.03810725523490817
+2026-11-06 10:29:41,068 INFO research.cl_ho_ho2_replication.single_lag [HOHO2]  Sortino Ratio (252 days):       -0.05029669040984716
+2026-11-06 10:29:41,068 INFO research.cl_ho_ho2_replication.single_lag [HOHO2]  Profit Factor:                  0.9182144630951227
+2026-11-06 10:29:41,068 INFO research.cl_ho_ho2_replication.single_lag [HOHO2]  Risk Return Ratio:              -0.0024005314404483636

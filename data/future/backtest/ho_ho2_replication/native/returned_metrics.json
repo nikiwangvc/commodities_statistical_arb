@@ -1,0 +1,35 @@
+{
+  "start": "2023-02-13",
+  "end": "2026-04-10",
+  "n_days": 821,
+  "total_return": -0.010133,
+  "cagr": -0.003125,
+  "ann_vol": 0.055753,
+  "sharpe": -0.0279,
+  "sortino": -0.0092,
+  "max_drawdown": -0.084578,
+  "calmar": -0.0369,
+  "n_trades": 4,
+  "n_win": 2,
+  "n_loss": 2,
+  "win_rate": 0.5,
+  "avg_win": 500428.75,
+  "avg_loss": -385876.99,
+  "profit_factor": 1.2969,
+  "avg_holding_days": 3.25,
+  "nt_stats_returns": {
+    "Returns Volatility (252 days)": 0.03904314234423255,
+    "Average (Return)": -5.904075359065557e-06,
+    "Average Loss (Return)": -0.013679952750621375,
+    "Average Win (Return)": 0.037683391410235356,
+    "Sharpe Ratio (252 days)": -0.03810725523490817,
+    "Sortino Ratio (252 days)": -0.05029669040984716,
+    "Profit Factor": 0.9182144630951227,
+    "Risk Return Ratio": -0.0024005314404483636
+  },
+  "nt_stats_general": {
+    "Long Ratio": 0.5
+  },
+  "lag_name": "HOHO2",
+  "assets": "HO/HO2"
+}
