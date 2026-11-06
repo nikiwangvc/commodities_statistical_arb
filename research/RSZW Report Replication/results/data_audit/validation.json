@@ -1,0 +1,38 @@
+{
+  "source_hashes": {
+    "data/future/datasets/pdf14_databento_20261103/data/dated_contracts/RS_dated.csv.gz": "3e33c6564606958bc7866bab78f58035359aee17b04d60efcd3e50cebc0fc940",
+    "data/future/new_logic_prices/ZW_corrected.csv": "503da2100b142ed09070f001adb5f03b8edf3e5d5a9babced58e95fcd33627fc",
+    "data/future/datasets/pdf14_databento_20261103/data/fx/fred_fx_2022_to_20260410.csv": "00ca6b8c4b9dac21dbbc0226a9cb43a76925824013b767a1052affbb7a652415"
+  },
+  "rs_validation": {
+    "all_checks_passed": true,
+    "rows": 824,
+    "start": "2023-01-04",
+    "end": "2026-04-10",
+    "source_contracts": 18,
+    "changes_including_initialization": 18,
+    "excluded_source_dates": 1
+  },
+  "prefix_checks": [
+    {
+      "cutoff": "2024-06-01",
+      "future_perturbation_prefix_unchanged": true
+    },
+    {
+      "cutoff": "2025-06-01",
+      "future_perturbation_prefix_unchanged": true
+    }
+  ],
+  "rs_source_rows": 9264,
+  "rs_eligible_rows": 5003,
+  "warmup_observations": 199,
+  "evaluation_observations": 585,
+  "evaluation_start": "2023-11-20",
+  "evaluation_end": "2026-04-10",
+  "fx_max_age_days": 5,
+  "input_hashes": {
+    "ZW.csv": "d4dce65f892eea2773f81dee377b8b183bb3ab0bee39c64f9c51769cd3793043",
+    "RS.csv": "5fe6a7f8e79bc3ac3ee0c69815ea995c034c0589a960692a6034741900dc0601",
+    "fx_asof.csv": "9ec274881e6d90f88fcdd862a3f6cd645460e2c9cf28efa819de5d30a29792f9"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "identical_input_snapshots": true,
+  "original_stop_method_inherited_unchanged": true,
+  "original_estimation_method_inherited_unchanged": true,
+  "all_non_entry_signal_blocks_identical_to_original": true,
+  "scenarios": {
+    "gold_cost_baseline": {
+      "entry_signals": 3,
+      "stop_signals": 0,
+      "all_entries_outside_two_and_reverting": true,
+      "parameters_identical": true,
+      "original_level_z_stop_verified": true,
+      "model_windows": 12,
+      "johansen_passing_fits": 2,
+      "eigenvalues_real_and_independent_trace_verified": true,
+      "native_position_pnl_reconciled_by_currency": true,
+      "input_hashes_match": true,
+      "fx_observations_lagged": true,
+      "max_order_fraction_of_recorded_daily_volume": 0.048168386966201175,
+      "orders_on_zero_volume_dates": 0
+    },
+    "explicit_30bp_cost": {
+      "entry_signals": 3,
+      "stop_signals": 0,
+      "all_entries_outside_two_and_reverting": true,
+      "parameters_identical": true,
+      "original_level_z_stop_verified": true,
+      "model_windows": 12,
+      "johansen_passing_fits": 2,
+      "eigenvalues_real_and_independent_trace_verified": true,
+      "native_position_pnl_reconciled_by_currency": true,
+      "input_hashes_match": true,
+      "fx_observations_lagged": true,
+      "max_order_fraction_of_recorded_daily_volume": 0.04781420765027322,
+      "orders_on_zero_volume_dates": 0
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "daily_native_ledger_reconciliation": true,
+  "max_daily_residual_usd": 0.015080934390425682,
+  "native_final_cad_reconciled": true,
+  "native_final_usd_reconciled": true,
+  "fills_after_signal": true,
+  "synchronized_source_dates": true,
+  "integer_quantities": true,
+  "no_forced_terminal_fill": true
+}

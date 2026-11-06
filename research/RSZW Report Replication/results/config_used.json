@@ -1,0 +1,49 @@
+{
+  "experiment": "rs_zw_gold_method",
+  "assets": [
+    "RS",
+    "ZW"
+  ],
+  "contracts": {
+    "RS": {
+      "name": "ICE Canola",
+      "currency": "CAD",
+      "price_unit": "CAD per metric tonne",
+      "multiplier": 20
+    },
+    "ZW": {
+      "name": "CBOT Wheat",
+      "currency": "USD",
+      "price_unit": "US cents per bushel",
+      "multiplier": 50
+    }
+  },
+  "evaluation_start": "2023-11-20",
+  "evaluation_end": "2026-04-10",
+  "initial_reference_capital_usd": 10000000,
+  "parameter_overrides": {
+    "johansen_filter": true,
+    "risk_pct": 0.05
+  },
+  "execution": "Source day D available D+1 midnight. Freeze integer quantities at signal; submit after both next paired closes update. No forced terminal fills. Synthetic 1e-6 tick follows gold; not exchange tick simulation.",
+  "parameter_search": false,
+  "broker_connections": false,
+  "data_downloads": false,
+  "cost_scenarios": [
+    0.0,
+    0.003
+  ],
+  "signal_prices": "Native CAD/tonne RS and USD cents/bushel ZW continuous prices. FX changes money and sizing, not log-price signal.",
+  "fx": "DEXCAUS is CAD/USD; invert to USD/CAD. Assume each observation available after 2 calendar days, backward as-of source date. Static FRED history is not vintage point-in-time data.",
+  "accounting": "Native multi-currency margin account USD 10m + CAD 0. CAD realized P&L retained in CAD. USD NAV includes translated CAD balances/unrealized P&L. No FX trades or daily variation-margin transfers.",
+  "fees": "USD 2 equivalent per filled contract-side, charged in instrument currency using assumed-available FX and currency-cent rounding. Scenario 0.003 adds 30bp of notional cash cost per leg-side; matching prices unchanged.",
+  "roll": "Gold-family construct_front: 5-calendar-day expiry buffer, prior-day volume crossover in 60-day window, prior overlap anchor at most 7 days old; forward-only ratio adjustment.",
+  "warmup": "199 common weekday observations. Gold estimator includes first evaluation completed bar as observation 200, updates every 50 unless holding defers. Not strictly prior-only holdout.",
+  "limitations": [
+    "Synthetic continuous prices; not actual dated-contract roll executions",
+    "No 6% monthly portfolio gate/shared portfolio",
+    "No financing, FX spread, liquidity cap, exchange margin calls or measured impact",
+    "FRED release/vintage availability not established",
+    "5% nominal risk is an approximate sizing target, not a guaranteed loss cap"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "gold_cost_baseline": {
+    "model_windows": 12,
+    "johansen_passing_fits": 2,
+    "eigenvalues_real_and_independent_trace_verified": true,
+    "native_position_pnl_reconciled_by_currency": true,
+    "input_hashes_match": true,
+    "fx_observations_lagged": true,
+    "max_order_fraction_of_recorded_daily_volume": 0.031482424859908306,
+    "orders_on_zero_volume_dates": 0
+  },
+  "explicit_30bp_cost": {
+    "model_windows": 12,
+    "johansen_passing_fits": 2,
+    "eigenvalues_real_and_independent_trace_verified": true,
+    "native_position_pnl_reconciled_by_currency": true,
+    "input_hashes_match": true,
+    "fx_observations_lagged": true,
+    "max_order_fraction_of_recorded_daily_volume": 0.031006962132789948,
+    "orders_on_zero_volume_dates": 0
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "reference_document": "Portfolio Strategy Final Performance Report",
+  "date": "2026-04-23",
+  "sha256": "9dd543b9ece06414cbaca83becab0eb61927cb77e5c1d6a1ca74a32d90df4511",
+  "rs_zw_row_page": 2,
+  "original_rs_zw": {
+    "apy": 0.011,
+    "total_return": 0.026,
+    "sharpe": 0.51,
+    "max_drawdown": -0.021,
+    "trades": 1,
+    "win_rate": 1.0,
+    "avg_hold_days": 11
+  },
+  "original_portfolio_sample_count": 612,
+  "original_pair_capital_denominator": "not specified",
+  "local_observations": 585,
+  "branch": "data",
+  "publication_status": "included_in_research_package",
+  "folder": "research/RSZW Report Replication"
+}
