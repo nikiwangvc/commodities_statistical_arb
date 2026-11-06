@@ -1,136 +1,120 @@
 # CB/CSC and CSC/ZO: native-engine replication vs PDF (group meeting 2026-11-06)
 
-**Bottom line.** We did not reproduce the PDF rows. Correcting the units (V1) leaves both pairs
-negative. The trades we get are different from the PDF's trades: different count, holding
-period and outcome. So the gap starts at the signal and data stage, not at costs or units. With
-a 1%-of-volume cap (A14), every entry is cancelled, so V1 is not executable at its size.
+## Executive summary
 
-All numbers below are copied unrounded from each run's `summary.json`. Returns are fractions
-(`-0.0329...` means -3.29...%). Settings: $10m per pair, each pair alone in its own account,
-5% risk, 200/50 windows, entry |z|>2, evaluation 2023-11-20..2026-04-10.
+1. **What we reproduced.** We ran the PDF's rules on the native walk-forward engine on
+   Databento ratio-adjusted front-month data: 200/50 windows, Johansen gate, entry |z|>2, 4σ stop,
+   40-day time exit, 5% risk and $10m per pair, over 2023-11-20..2026-04-10. With units corrected
+   (V1), both pairs lose money. CB/CSC: total return -0.032922701999999915 from 1 trade (PDF
+   +2.1%). CSC/ZO: -0.038445273999999974 from 2 trades (PDF +5.6%). Our trades are not the PDF's
+   trades: they differ in count, holding period and outcome.
+2. **Why it differs: a data or rule gap.**
+   - **Not units.** V0 and V1 give identical signals.
+   - **Not ratio-adjustment (T4).** Re-marking V1's trades on the real dated contracts leaves both
+     pairs negative: -0.026004600000000044 and -0.03840980000000005 with the same quantities.
+   - **Not look-ahead timing (T5).** None of the 16 fill-timing/parameter settings reproduces the
+     PDF's short, profitable single trades, including optimistic same-bar fills.
+   - **What remains.** Price source/roll, the entry rule and the Johansen settings.
+3. **Capacity failure (A14).** With orders capped at 1% of daily volume, every entry is cancelled:
+   4 on CB/CSC and 8 on CSC/ZO. The V1 CB/CSC entry needed 66 CB contracts on a day with volume
+   42. V1 is not executable at $10m.
+4. **One-trade statistical caveat.** Each PDF row is 1 trade, and V1 has 1 and 2 trades. A "100%
+   win rate" or a Sharpe from one trade is not evidence of an edge in either direction (audit
+   A13). These rows test the pipeline, not the strategy. CSC/ZO trade 2 also rests on an unstable
+   beta (18.316808354986, see below).
+5. **What we need from Nour:**
+   - the price source and continuous-series construction;
+   - the roll table (dates and contracts);
+   - the exact entry rule for "signs of mean reversion";
+   - the Johansen settings: confidence level, deterministic term, lag order;
+   - the entry and exit dates of the PDF's single CB/CSC and CSC/ZO trades.
 
-## CB/CSC (PDF: +0.9% APY, +2.1% total, Sharpe 0.89, max DD 0.0%, 1 trade, 100% win, 2.0d hold)
+   With the trade dates alone we can check directly whether the trades fall in one of our
+   windows.
 
-| run | APY (repo CAGR) | total return | Sharpe | max DD | trades | win rate: native/fill-based ; equity-based | costs USD | max gross lev |
-|---|---|---|---|---|---|---|---|---|
-| PDF | +0.9% | +2.1% | 0.89 | 0.0% | 1 | 100% | n/a | n/a |
-| V0 as-configured (CB×20000) | -0.018162741399089244 | -0.04207666600000004 | -0.5773695694813833 | -0.057494044582867776 | 1 | 0.0 ; 0.0 | 328.0 | 1.150209426757092 |
-| **V1 baseline (CB×200)** | -0.014172997129347498 | -0.032922701999999915 | -0.5420791210384928 | -0.040924072020265934 | 1 | 0.0 ; 0.0 | 588.0 | 0.8831201117965306 |
-| A07 slippage 0.003 | -0.016350861863929755 | -0.037925726999999965 | -0.6103348250837011 | -0.0435088747381418 | 1 | 0.0 ; 0.0 | 50618.25 (588.0 fees + 50030.25 slippage) | 0.8853841440093078 |
-| A03 fill-based P&L | -0.014172997129347498 | -0.032922701999999915 | -0.5420791210384928 | -0.040924072020265934 | 1 | 0.0 ; 0.0 | 588.0 | 0.8831201117965306 |
-| A11 gross lev ≤ 2x | -0.014172997129347498 | -0.032922701999999915 | -0.5420791210384928 | -0.040924072020265934 | 1 | 0.0 ; 0.0 | 588.0 | 0.8831201117965306 |
-| A14 ≤ 1% daily volume | 0.0 | 0.0 | 0.0 | 0.0 | 0 (4 entries cancelled) | none ; none | 0.0 | 0.0 |
+## Headline runs (T3; full table, trade details and commands in [v1_audit_runs.md](v1_audit_runs.md))
 
-V1 trade: signal 2024-12-18, filled 2024-12-20, long 66 CB / short 81 CSC. It exited on
-`max_holding_period` (40 days) and was filled 2025-01-29. Under A03 the trade P&L from fills is
--329227.0191999995 (gross -328639.0191999995, commissions 588.0). From the equity change it is
--200657.72 (`extract_trades`). The final cash change is -329227.01999999955.
+Total return and max DD are fractions from each run's `summary.json`. The PDF row shows the
+PDF's own figures.
 
-## CSC/ZO (PDF: +2.3% APY, +5.6% total, Sharpe 0.76, max DD -2.6%, 1 trade, 100% win, 8.0d hold)
+| pair | run | total return | Sharpe | max DD | trades |
+|---|---|---|---|---|---|
+| CB/CSC | PDF | +2.1% | 0.89 | 0.0% | 1 (100% win, 2.0d) |
+| CB/CSC | V0 (CB×20000) | -0.04207666600000004 | -0.5773695694813833 | -0.057494044582867776 | 1 |
+| CB/CSC | **V1 (CB×200)** | -0.032922701999999915 | -0.5420791210384928 | -0.040924072020265934 | 1 (40-day time exit) |
+| CB/CSC | A07 slippage 0.003 | -0.037925726999999965 | -0.6103348250837011 | -0.0435088747381418 | 1 |
+| CB/CSC | A14 ≤ 1% volume | 0.0 | 0.0 | 0.0 | 0 (4 entries cancelled) |
+| CSC/ZO | PDF | +5.6% | 0.76 | -2.6% | 1 (100% win, 8.0d) |
+| CSC/ZO | V0 (ZO×5000) | -0.03772455299999988 | -0.5197620926995468 | -0.07892949655440173 | 2 |
+| CSC/ZO | **V1 (ZO×50)** | -0.038445273999999974 | -0.5055681515405854 | -0.08387092494046633 | 2 (21-day stop, 25-day exit) |
+| CSC/ZO | A07 slippage 0.003 | -0.04620843000000008 | -0.6029633341402724 | -0.0878505402036539 | 2 |
+| CSC/ZO | A14 ≤ 1% volume | 0.0 | 0.0 | 0.0 | 0 (8 entries cancelled) |
 
-| run | APY (repo CAGR) | total return | Sharpe | max DD | trades | win rate: native/fill-based ; equity-based | costs USD | max gross lev |
-|---|---|---|---|---|---|---|---|---|
-| PDF | +2.3% | +5.6% | 0.76 | -2.6% | 1 | 100% | n/a | n/a |
-| V0 as-configured (ZO×5000) | -0.016154719436747955 | -0.03772455299999988 | -0.5197620926995468 | -0.07892949655440173 | 2 | 0.5 ; 0.5 | 488.0 | 0.8832297425280657 |
-| **V1 baseline (ZO×50)** | -0.01646687561600879 | -0.038445273999999974 | -0.5055681515405854 | -0.08387092494046633 | 2 | 0.5 ; 0.5 | 2240.0 | 0.9146806099095521 |
-| A07 slippage 0.003 | -0.019837812624760698 | -0.04620843000000008 | -0.6029633341402724 | -0.0878505402036539 | 2 | 0.5 ; 0.5 | 78827.94 (2236.0 fees + 76591.94 slippage) | 0.9171325253455037 |
-| A03 fill-based P&L | -0.01646687561600879 | -0.038445273999999974 | -0.5055681515405854 | -0.08387092494046633 | 2 | 0.5 ; 0.5 | 2240.0 | 0.9146806099095521 |
-| A11 gross lev ≤ 2x | -0.01646687561600879 | -0.038445273999999974 | -0.5055681515405854 | -0.08387092494046633 | 2 | 0.5 ; 0.5 | 2240.0 | 0.9146806099095521 |
-| A14 ≤ 1% daily volume | 0.0 | 0.0 | 0.0 | 0.0 | 0 (8 entries cancelled) | none ; none | 0.0 | 0.0 |
+A03 (fill-based P&L) and A11 (gross leverage ≤ 2x) are identical to V1. V1's peak gross leverage
+is 0.8831201117965306 and 0.9146806099095521. Not implemented: the 6% monthly drawdown limit and
+financing.
 
-V1 trades:
-- Trade 1 was short-spread, filled 2024-05-23 and exited on `stop_loss` 2024-06-13. Its P&L from
-  fills is -620389.6645999998; from the equity change it is -566762.96.
-- Trade 2 was long-spread, filled 2025-07-15 and exited on `exit` 2025-08-07. Its P&L from fills
-  is 235936.92650000053; from the equity change it is 307452.99. Its fit has beta
-  18.316808354986 and sigma 1.0588055945642492 (only 6 CSC contracts against 224 ZO), which
-  looks like an unstable estimate worth checking.
-- Fill-based sum: -384452.73809999926. Final cash change: -384452.7400000002.
+## T4: real-contract ledger ([real_contract_pnl.md](real_contract_pnl.md))
 
-## Why the numbers differ
+The V1 signals, betas and directions are re-marked on the dated contracts actually held, with
+explicit roll closes and opens at $2 per contract per side.
 
-1. **Signals and data (the main gap).** The PDF's trades are different from ours:
-   - CB/CSC: the PDF has 1 trade held 2.0 days. We have 1 trade held 40 days, closed by the time
-     stop.
-   - CSC/ZO: the PDF has 1 trade held 8.0 days. We have 2 trades (21-day stop-loss, 25-day exit).
+| pair | ledger | total return | Sharpe | max DD | trades | fees USD |
+|---|---|---|---|---|---|---|
+| CB/CSC | V1 (adjusted) | -0.032922701999999915 | -0.5420791210384928 | -0.040924072020265934 | 1 | 588.0 |
+| CB/CSC | same_qty | -0.026004600000000044 | -0.5135815574746501 | -0.031594815766506246 | 1 | 1176.0 |
+| CB/CSC | resized | -0.033184800000000014 | -0.5440962070950152 | -0.04113456157687845 | 1 | 1488.0 |
+| CSC/ZO | V1 (adjusted) | -0.038445273999999974 | -0.5055681515405854 | -0.08387092494046633 | 2 | 2240.0 |
+| CSC/ZO | same_qty | -0.03840980000000005 | -0.5216637356253596 | -0.0852055192048643 | 2 | 2688.0 |
+| CSC/ZO | resized | -0.038883800000000135 | -0.5103408638702427 | -0.08393671372958511 | 2 | 2728.0 |
 
-   Possible causes:
-   - Our prices are T1's Databento ratio-adjusted front-month series. The PDF's price source, roll
-     rule and calendar are unknown.
-   - We have 592 (CB/CSC) and 596 (CSC/ZO) evaluation observations. The PDF says "612 Days".
-   - The PDF does not state the Johansen settings, half-life filter, exit_z (0.5 assumed) or the
-     "signs of mean reversion" entry rule (native crossover assumed).
+Re-marking moves P&L but not the sign or the trade count. Ratio adjustment is not why we miss
+the PDF.
 
-   See `pdf14_targets_cb_csc_zo.md` section 2.
-2. **Units (A10, V0 vs V1).** Databento quotes CB and ZO in US cents, so their USD point values
-   are 200 and 50. `universe_future.json` has 20000 and 5000.
-   - The signals are identical in V0 and V1, because multipliers do not enter the z-score. Only the
-     sizing changes: in V0 the order is 1 CB contract instead of 66, and 2 ZO instead of 218.
-   - V0 states CB notional 100x too high per contract. Its max gross leverage of
-     1.150209426757092 is driven by a single CB contract booked at 7650888.52 USD of notional
-     (V1: 66 contracts, 5049586.4232 USD).
-   - V1 passes the correct multipliers through `pdf14_cb_csc_zo_v1.json`. `universe_future.json`
-     is not edited.
-3. **Price level (not fixed).** The engine fills on ratio-adjusted prices, so USD notional and
-   P&L are scaled by the cumulative adjustment ratio. For example, on 2024-12-19 adjusted CB was
-   385.470196 while the contract actually held (CBG5) closed at 263.5. P&L is not measured on the
-   contracts actually owned.
-4. **Timing.** A close on source date D is published at D+1. Orders are frozen at the signal and
-   fill at the next paired close: signal 2024-12-18 → fill 2024-12-20. The PDF's fill convention
-   is unknown. Same-bar fills were **not run**, because the T2 runner does not expose that switch.
-5. **Not implemented.** The 6% monthly drawdown limit and overnight financing (`financing_usd`
-   = 0.0) are not implemented: neither exists in the repo. Slippage is not charged in V0/V1. A07
-   shows what charging it costs: 50030.25 and 76591.94 USD of slippage (see the A07 rows for the
-   resulting returns).
-6. **A11 does not bind at 2x.** V1 peak gross leverage is 0.8831201117965306 and
-   0.9146806099095521.
-7. **A14 capacity.** Volume is the signal-date volume of the held contract, from
-   `<SYM>_unadjusted.csv`.
-   - CB volume on the CB/CSC signal dates was 16–67 contracts, while the orders needed 63–66. The
-     V1 entry alone needed 66 CB contracts on a day with volume of 42.
-   - On the second CSC/ZO signal, 239 ZO contracts were needed on a day with volume of 20.
-   - When a capped entry is cancelled, the strategy stays flat and can try again later, which is
-     why there are 4 and 8 attempts. All were cancelled.
+## T5: fill timing × exit_z × half-life × Johansen, 16 settings ([timing_sensitivity.md](timing_sensitivity.md))
 
-**Caveat.** Each PDF row is one trade, and V1 has 1 and 2 trades. A "100% win rate" or a Sharpe
-from a single trade is not statistical evidence of an edge in either direction (audit A13). These
-rows test whether the pipeline reproduces the PDF; they do not show whether the strategy works.
+**No setting matches.**
 
-## Exact commands and configs
+- **CB/CSC.** Every trade lasts 27–43 calendar days (19–29 observations). With the Johansen gate
+  on, only the 2024-11-21 window passes. Its trade is a 40-day loser in all 8 Johansen-on
+  settings: -329227.02 under d1 and -189234.89 under same_bar.
+- **same_bar fills.** They change P&L but not which trades happen, and the best same_bar cell is
+  still below the PDF on both pairs. This gives no sign of look-ahead.
+- **CSC/ZO near-miss, Johansen gate off only.** The PDF says the gate is on. The trade comes from
+  the 2025-10-31 signal, in the 2025-09-10 window, which fails Johansen. With exit_z 0.5 it
+  exits on `exit` after 9 observations (PDF 8.0d):
 
-Python: `C:\Users\25408\miniconda3\envs\statarb\python.exe`. Code: commit `2f75c1f` on
-`CPuwell/cb-csc-zo-native`; every run's `manifest.json` shows `git_dirty: false`. Prices:
-`C:\CU\IEOR 4511\pdf14_collection_work\continuous_20261105` (read only). Outputs are gitignored,
-under `data/future/backtest/pdf14_cb_csc_zo_20261105/<run>/`.
+| timing | entry fill | exit fill | calendar days | P&L (USD) | run total return (3 trades + 1 open) |
+|---|---|---|---|---|---|
+| d1 | 2025-11-03 | 2025-11-14 | 11 | +125705.5 | -0.03511604899999998 |
+| same_bar | 2025-10-31 | 2025-11-12 | 13 | +328951.27 | +0.008258957000000011 |
 
-```
-python scripts/replicate_pairs.py --prices-dir "C:/CU/IEOR 4511/pdf14_collection_work/continuous_20261105" --config src/config/replication/<config>.json --out-dir data/future/backtest/pdf14_cb_csc_zo_20261105/<run>
-```
+Those runs also contain the 2024-05-21 stop: -620389.66 under d1 and -547177.51 under same_bar.
+The PDF shows +0.056 from 1 trade. This is a near-miss, not a reproduction.
 
-| run | config | flag(s) (`ab_flags`) | config sha256 (prefix) |
-|---|---|---|---|
-| V0 | `pdf14_cb_csc_zo.json` (T2, unchanged) | none | 04950803e300 |
-| V1 | `pdf14_cb_csc_zo_v1.json` | none; multipliers CB 200, CSC 20000, ZO 50 | 335bc44d5c9a |
-| a07_slippage | `pdf14_cb_csc_zo_a07_slippage.json` | `apply_slippage_fee: true` | 59a0b0a73f53 |
-| a03_fill_pnl | `pdf14_cb_csc_zo_a03_fill_pnl.json` | `trade_pnl_from_fills: true` | c8a99a62c7d9 |
-| a11_lev2x | `pdf14_cb_csc_zo_a11_lev2x.json` | `max_gross_leverage: 2.0` | fa492841bddb |
-| a14_vol1pct | `pdf14_cb_csc_zo_a14_vol1pct.json` | `max_volume_participation: 0.01` | d0e51c8050e8 |
+## T6: beta stability ([beta_stability.md](beta_stability.md), `scripts/beta_stability_diagnostic.py`)
 
-What each column means:
-- APY = `cagr` = (1+TR)^(252/n daily returns) − 1.
-- Sharpe = mean/std(ddof=1) of daily equity returns × √252, with rf = 0.
-- Max DD is measured on the pair's own $10m account equity.
-- Costs = `commissions_usd`, which includes slippage under A07.
-- Native/fill-based win rate counts trades by native position `realized_pnl`; under A03 it is
-  recomputed from fills and gives the same result. Equity-based win rate = `extract_trades`.
+All 24 V1 fits are reproduced exactly from the input prices.
 
-**Flag-off equivalence.** I reran the ZS/ZW smoke config with all flags off:
-`--prices-dir data/tmp/zs_zw_inputs --config src/config/replication/zs_zw_smoke_20261103.json
---out-dir data/future/backtest/pdf14_cb_csc_zo_20261105/zs_zw_flagoff_check`. I compared it with
-the pre-change T2 runner (`git archive f5612fd`) using
-`python scripts/compare_replication_outputs.py <T2 out> <new out>`: 14 files, ALL_EQUIVALENT.
-- The only differences are random UUIDs in Nautilus event and position ids.
-- The result is still TR 0.02358495000000005, Sharpe 0.25969740325574475, 2 trades out of 2,
-  and commissions 1840.0.
-- V0 and V1 were also rerun from 2f75c1f and match their pre-change T2 outputs (27 files each,
-  ALL_EQUIVALENT).
+- **CSC/ZO beta is unstable across windows.** It ranges from 0.737852955037686 to
+  50.72227274982223, and sigma from 0.05009184718135399 to 4.157205445925169. The only traded
+  CB/CSC fit (beta 0.6468126160454744) is stable: 0.6294028663224719–1.0455132700770782 for
+  windows that end up to 10 bars earlier or later.
+- **The trade-2 beta 18.316808354986 is a local outlier.** Windows that end up to 10 bars
+  earlier or later give 2.1505524760572317–61.7996097458074 (median 3.2783797749465196). It is
+  the largest of the 4 Johansen-passing CSC/ZO fits (next: 5.6042038363125775). It is not
+  extreme against all 12 fits (robust z 1.4020242417465947), because two failing fits are even
+  larger.
+- **Linked to a roll and a jump.** The ZO front rolled ZON5→ZOU5 on 2025-06-27, 1 bar before
+  the window end. On that day the adjusted series books the expiring ZON5's +0.05266128278951186
+  log move (27 contracts); ZOU5 itself moved 0.031054012631901842. ZO then rose again on
+  2025-06-30.
+  - Beta goes 2.6725306273304317 (window ending 06-25) → 4.6548913036827795 (06-27) →
+    18.316808354986 (06-30).
+  - With roll-consistent returns it is 6.3912038817125145.
+- **Effect on the trade.** 6 CSC against 224 ZO is effectively an outright ZO short. In T4
+  same_qty, the ZOZ5 leg makes 234304.0 of the trade's 237280.0. The trade's profit is not spread
+  mean reversion.
+- **Side finding.** With roll-consistent returns, the 2025-09-10 CSC/ZO window, which holds the
+  T5 near-miss, passes Johansen (trace 16.7387 vs cv_95 15.4943; V1 14.3704). This is a refit
+  only, but it is one more reason we need the PDF's roll table.
