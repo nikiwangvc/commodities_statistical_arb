@@ -1,0 +1,4 @@
+date,task_title,task_type,agent,model,outcome,retries,minutes,notes
+2026-11-05,T1 build CB/CSC/ZO continuous series,well-specified implementation,codex,default,succeeded,0,,"branch CPuwell/build-continuous-futures-cb 0e5d9df; outputs in pdf14_collection_work/continuous_20261105; flagged CB/ZO 100x multiplier unit mismatch vs universe_future.json"
+2026-11-05,T2 replication runner + PDF targets,implementation+doc,claude,default,succeeded,0,,"branch CPuwell/native-engine-replication-runner 635acbc/e9e325e; ZS/ZW smoke matches prior run; PDF visual check not possible (no pdftoppm), pdftotext modes agree"
+2026-11-05,T3 CB/CSC + CSC/ZO replication and A/B fixes,research run + engine flags,claude,default,succeeded,0,,"branch CPuwell/cb-csc-zo-native 2f75c1f/3361899; V1 does not reproduce PDF; flag-off equivalence proven; timing variant skipped"
