@@ -5,3 +5,5 @@ date,task_title,task_type,agent,model,outcome,retries,minutes,notes
 2026-11-05,T4 real-contract P&L ledger,well-specified implementation,codex,default,succeeded,0,,"branch CPuwell/remark-v1-trades-real 7e41592; ratio-adjustment effect small; still negative"
 2026-11-05,T5 timing + parameter sensitivity,research run,claude,default,succeeded,0,,"branch CPuwell/t5-fill-timing-parameter; 16-setting grid; no setting reproduces PDF trades; same_bar not the cause"
 2026-11-05,T6 consolidate + beta diagnostic + meeting doc,review/doc,claude,default,succeeded,0,,"branch CPuwell/consolidate-t4-t5-beta 354f00a; CSC/ZO beta 18.3 driven by ZO roll 2025-06-27"
+2026-11-05,T7 time-synchronization hypothesis test,research run,claude,default,succeeded,0,,"branch CPuwell/test-time-sync-false; NOT SUPPORTED as PDF-gap explanation incl CT/ZO; A04 stale leg B on 100% of native decisions"
+2026-11-05,T8 merge T7 + meeting doc conclusion,small doc edit,codex,default,succeeded,0,,"branch CPuwell/merge-t7-time-sync 5ec4767; codex used to save Claude quota"
