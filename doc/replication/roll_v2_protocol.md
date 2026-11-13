@@ -12,7 +12,8 @@
   - Baseline config: `src/config/replication/pdf14_cb_csc_zo_v1.json`
 - **Tracked Code & Documentation**: `scripts/build_roll_variants.py` and `doc/replication/roll_v2_protocol.md` only.
 - **Generated Outputs**: `data/future/backtest/roll_v2_20261112/data_variants/` (gitignored).
-- **Scope Note**: Nour has supplied no original trade dates or additional settings. The target in R2 is auditing roll causality, quantifying ex-post price distortion, and providing reproducible, standardized data variants for downstream testing. No new strategy backtests are run in R2.
+- **Baseline Verification & Record**: R1 baseline verification is accepted under commit `4807b8462511bd706f36bbb80412f16cf78e378b` (`CPuwell/roll-v2-baseline`, `doc/replication/roll_v2_baseline.md`), matching historical V1 across all 27 files (24 identical, 3 UUID-only).
+- **Scope Note**: Nour has supplied no original trade dates or additional settings. The target in R2 is auditing roll causality, quantifying ex-post price distortion, measuring truncation invariance, and providing reproducible, standardized data variants for downstream testing. No new strategy backtests are run in R2.
 
 ---
 
@@ -170,6 +171,28 @@ From `missing_dates_audit.csv`:
   - Roll executed at `2023-01-05` close.
   - `2023-01-09` return: $+0.022063$ (CBG3 held).
 
+### 5.5 Truncation Invariance & Separation of Sizing/Accounting Effects
+
+A critical methodological boundary must be distinguished between **signal look-ahead** and **contract sizing/accounting distortion**:
+
+1. **Signal Estimation Truncation Invariance**:
+   In the WFA estimation engine (`WFABacktestStrategy`), Johansen cointegration is fit on log prices with a deterministic constant in the cointegrating relation (`det_order=0`).
+   Suppose a 200-bar estimation window is evaluated. In backward ratio adjustment, historical prices in that window are scaled by $C_{later} = \prod_{k > T_{window}} \text{ratio}_k$. In log space, this is an additive shift:
+   $$\log P_{trunc}(t) = \log P_{full}(t) - \log C_{later}$$
+   Because $\log C_{later}$ is a constant scalar across the entire 200-bar window, the deterministic constant in the VECM absorbs it completely:
+   - Cointegrating vector $\beta$: **100% identical** ($\Delta \beta = 0.000000$).
+   - Trace and max-eigenvalue statistics: **100% identical** ($\Delta \text{trace} = 0.000000$).
+   - Spread standard deviation $\sigma_S$: **100% identical** ($\Delta \sigma = 0.000000$).
+   - Spread mean $\mu_S$: shifts by exactly $\Delta \mu = -\log C_A + \beta \log C_B$, matching the spread level shift $\Delta S$.
+   - Z-score $Z_t = \frac{S_t - \mu_S}{\sigma_S}$: **100% identical** ($\max |\Delta Z| \le 3.33 \times 10^{-15}$ for CB/CSC, $2.04 \times 10^{-14}$ for CSC/ZO).
+   
+   **Conclusion**: Backward-adjusted price levels do **NOT** leak future roll information into signal generation. Strategy signals (entry, exit, stop-loss) are **strictly truncation invariant**.
+
+2. **Separation of Sizing & Accounting Distortions**:
+   While signals are truncation invariant, price levels directly enter:
+   - **Contract sizing**: In `dollar_neutral_qty`, notional is divided by $P_A \cdot \text{Multiplier}_A$. The inflated price level of CB (+46.29%) artificially depresses the integer contract size (e.g. 66 contracts in V1 vs 96 raw contracts).
+   - **Accounting**: Discrete contract quantities and differential inflation factors between leg A and leg B ($C_A \ne C_B$) slightly alter the physical contract hedge ratio compared to real trading.
+
 ---
 
 ## 6. CLI Reproduction & Verification
@@ -191,6 +214,7 @@ All files are located in `data/future/backtest/roll_v2_20261112/data_variants/`:
 4. `missing_dates_audit.csv`: Conservative gap handling and weekend exclusion audit.
 5. `ex_post_leakage_audit.json`: Quantitative audit of subsequent roll price distortions.
 6. `control_equivalence_audit.json`: Proof of mathematical return equivalence between baseline and Variant 1.
+7. `truncation_invariance_audit.json`: Quantitative measurement confirming truncation invariance of Johansen estimation and z-scores.
 
 ---
 

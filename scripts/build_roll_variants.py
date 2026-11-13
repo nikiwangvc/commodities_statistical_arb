@@ -39,6 +39,10 @@ from typing import Any, Dict, List, Tuple
 import numpy as np
 import pandas as pd
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 SYMBOLS = ["CB", "CSC", "ZO"]
 PRICE_COLS = ["open", "high", "low", "close"]
 OUTPUT_COLS = ["date", "open", "high", "low", "close", "volume"]
@@ -640,6 +644,77 @@ def quantify_ex_post_leakage(prices_dir: Path, rolls_df: pd.DataFrame) -> Dict[s
     return leakage
 
 
+def audit_truncation_invariance(
+    prices_dir: Path,
+    rolls_df: pd.DataFrame,
+) -> Dict[str, Any]:
+    """Measure truncation invariance: verify that backward-factor level shifts cancel in log Johansen refits."""
+    from src.stats.johansen_calc import run_johansen_test
+    from src.engine.data.math_utils import log_spread, zscore_frozen
+
+    results = {}
+    front_rolls = rolls_df[rolls_df["series"] == "front"].copy()
+
+    for pair_name, (sym_a, sym_b) in [("CBCSC", ("CB", "CSC")), ("CSCZO", ("CSC", "ZO"))]:
+        df_a = pd.read_csv(prices_dir / f"{sym_a}.csv").set_index("date")["close"]
+        df_b = pd.read_csv(prices_dir / f"{sym_b}.csv").set_index("date")["close"]
+        common = df_a.index.intersection(df_b.index)
+        df_pair = pd.DataFrame({sym_a: df_a.loc[common], sym_b: df_b.loc[common]})
+
+        w_full = df_pair.iloc[:200].copy()
+        cutoff_date = w_full.index[-1]
+
+        rolls_after_a = front_rolls[(front_rolls["symbol"] == sym_a) & (front_rolls["roll_date"] > cutoff_date)]
+        rolls_after_b = front_rolls[(front_rolls["symbol"] == sym_b) & (front_rolls["roll_date"] > cutoff_date)]
+
+        c_later_a = float(rolls_after_a["ratio"].prod()) if not rolls_after_a.empty else 1.0
+        c_later_b = float(rolls_after_b["ratio"].prod()) if not rolls_after_b.empty else 1.0
+
+        w_trunc = pd.DataFrame({
+            sym_a: w_full[sym_a] / c_later_a,
+            sym_b: w_full[sym_b] / c_later_b,
+        })
+
+        r_full = run_johansen_test(w_full, det_order=0, k_ar_diff=1, log_prices=True, cv_level=95)
+        r_trunc = run_johansen_test(w_trunc, det_order=0, k_ar_diff=1, log_prices=True, cv_level=95)
+
+        beta_full = -r_full["coint_vector"][1] / r_full["coint_vector"][0]
+        beta_trunc = -r_trunc["coint_vector"][1] / r_trunc["coint_vector"][0]
+
+        spreads_full = [log_spread(a, b, beta_full) for a, b in zip(w_full[sym_a], w_full[sym_b])]
+        spreads_trunc = [log_spread(a, b, beta_trunc) for a, b in zip(w_trunc[sym_a], w_trunc[sym_b])]
+
+        mu_full, sig_full = float(np.mean(spreads_full)), float(np.std(spreads_full, ddof=1))
+        mu_trunc, sig_trunc = float(np.mean(spreads_trunc)), float(np.std(spreads_trunc, ddof=1))
+
+        z_full = [zscore_frozen(s, mu_full, sig_full) for s in spreads_full]
+        z_trunc = [zscore_frozen(s, mu_trunc, sig_trunc) for s in spreads_trunc]
+
+        max_z_diff = float(np.max(np.abs(np.array(z_full) - np.array(z_trunc))))
+        trace_diff = float(abs(r_full["trace_stat"] - r_trunc["trace_stat"]))
+        beta_diff = float(abs(beta_full - beta_trunc))
+
+        results[pair_name] = {
+            "window_size": 200,
+            "cutoff_date": cutoff_date,
+            "c_later_a": c_later_a,
+            "c_later_b": c_later_b,
+            "trace_stat_full": float(r_full["trace_stat"]),
+            "trace_stat_trunc": float(r_trunc["trace_stat"]),
+            "trace_stat_diff": trace_diff,
+            "beta_full": float(beta_full),
+            "beta_trunc": float(beta_trunc),
+            "beta_diff": beta_diff,
+            "sigma_full": sig_full,
+            "sigma_trunc": sig_trunc,
+            "sigma_diff": float(abs(sig_full - sig_trunc)),
+            "max_z_score_diff": max_z_diff,
+            "is_truncation_invariant": bool(max_z_diff < 1e-6),
+        }
+
+    return results
+
+
 def verify_control_equivalence(
     prices_dir: Path,
     out_dir: Path,
@@ -777,6 +852,14 @@ def main() -> None:
     print(f"   v1_control matches baseline: {equiv['v1_control_matches_baseline']}")
     for sym, eq in equiv["variant_1_return_diffs"].items():
         print(f"   {sym}: variant 1 return matches baseline (max abs diff {eq['max_abs_return_difference']:.6e}) -> Equivalent: {eq['is_equivalent']}")
+
+    print("\n9. Auditing truncation invariance in Johansen refits...")
+    trunc_inv = audit_truncation_invariance(args.prices_dir, rolls_df)
+    trunc_path = args.out_dir / "truncation_invariance_audit.json"
+    trunc_path.write_text(json.dumps(trunc_inv, indent=2), encoding="utf-8")
+    print(f"   Saved truncation invariance audit to: {trunc_path}")
+    for p, tr in trunc_inv.items():
+        print(f"   {p}: Max Z-score diff across 200 bars: {tr['max_z_score_diff']:.6e} | Truncation Invariant: {tr['is_truncation_invariant']}")
         
     # Write top-level manifests
     top_manifest = {
