@@ -1,24 +1,24 @@
 # Targeted Acceptance Review R2b: Corrected Roll V2 Protocol & Data Variants
 
-- **Review Target Commit:** `d08b187729d1b5c6e846b2cb54eadaf2b28f4055` (`CPuwell/roll-v2-data`)
-- **Review Scope:** Verification of corrected R2 roll protocols, mathematical anchors, precision compounding, contract mapping, missing request counts, and truncation invariance bounds.
+- **Review Target Commit:** `16542f8bb80b494fa7b079f9b2c84c66d86c9889` (incorporating code baseline `d08b187729d1b5c6e846b2cb54eadaf2b28f4055` on `CPuwell/roll-v2-data`)
+- **Review Scope:** Verification of corrected R2 roll protocols, mathematical anchors, precision compounding, contract mapping, missing request counts, truncation invariance bounds, and roll-date volume metadata.
 - **Reviewer Branch / Worktree:** `CPuwell/roll-v2-acceptance` (`roll-v2-acceptance`)
 - **Prior Independent Reviews:** R2a Review `c026d5c2e1c401cc57dab47d406c2c2c9e8ad596` and Supplemental Claim Boundary Note `73debc7a4b52ca05a2ee8259102a3a41b8df7b17`.
 - **Verified Baseline:** Commit `4807b8462511bd706f36bbb80412f16cf78e378b` (`CPuwell/roll-v2-baseline`, `doc/replication/roll_v2_baseline.md`).
 - **Read-Only Artifacts Under Review:** `data/future/backtest/roll_v2_20261112/data_variants_v2/` in `roll-v2-data`.
-- **Verdict:** **PASS (ACCEPTED FOR DOWNSTREAM TASK R3 SENSITIVITY TESTING)**
+- **Verdict:** **PASS (ACCEPTED FOR DOWNSTREAM TASK R3 SENSITIVITY TESTING WITH BOUNDED CAVEATS)**
 
 ---
 
 ## 1. Executive Summary & Verdict Table
 
-In commit `d08b187`, the R2 data variants builder (`scripts/build_roll_variants.py`) and protocol documentation (`doc/replication/roll_v2_protocol.md`) were thoroughly amended to address all 8 findings identified in independent review R2a (`c026d5c`) and supplemental note `73debc7`.
+In commits `d08b187` and `16542f8`, the R2 data variants builder (`scripts/build_roll_variants.py`) and protocol documentation (`doc/replication/roll_v2_protocol.md`) were thoroughly amended to address all 8 findings identified in independent review R2a (`c026d5c`) and supplemental note `73debc7`.
 
-Targeted acceptance verification was conducted by executing independent verification checks across all output variants, control files, vault price lookups, and roll transition matrices. All previously failing items have been successfully corrected, verified with exact numerical precision, and bounded with clear methodological caveats.
+Targeted acceptance verification was conducted by executing independent verification checks across all output variants, control files, vault price lookups, roll transition matrices, and volume series. All previously failing items have been successfully corrected, verified with exact numerical precision, and bounded with clear methodological caveats.
 
 ### Acceptance Verdict Table
 
-| Review Item | Original Finding (`c026d5c`) | Corrected Status in `d08b187` | Acceptance Verdict | Concrete Evidence / Verification Value |
+| Review Item | Original Finding (`c026d5c`) | Corrected Status in `16542f8` / `d08b187` | Acceptance Verdict | Concrete Evidence / Verification Value |
 |---|---|---|---|---|
 | **1. EOD Old-Contract Return Identity** | PASS in R2a | Preserved unchanged | **PASS** | Max diff vs old contract return $< 10^{-9}$ across all 98 front rolls. |
 | **2. Initial Anchoring in Forward Indexes** | FAIL (borrowed $P_{\text{v1}}(t_0)$, importing ex-post future roll ratios) | Corrected to raw initial close $P_{\text{raw}}(t_0)$ | **PASS** | CB: 234.150 (raw CBF3); CSC: 1.943 (raw CSCF3); ZO: 362.750 (raw ZOH3). Exact match. |
@@ -28,6 +28,7 @@ Targeted acceptance verification was conducted by executing independent verifica
 | **6. Terminal Pending Rolls & Edge Conditions** | FAIL (no boundary guard for rolls triggered on final date) | Defensive guard added (`pending_unexecuted_at_end_of_sample`) | **PASS** | `idx + 1 < len(dates)` boundary guard prevents index overflow or unhandled exceptions. |
 | **7. Missing Price & Vault Accounting** | FAIL (unconditional `.at[]` lookups; audit only repeated build_report) | Direct vault price lookup audit implemented in `audit_derived_price_requests` | **PASS** | Total lookups: 4,904; Missing: 0. 98/98 roll switch price pairs verified in vault. |
 | **8. Truncation Invariance & Claim Boundaries** | FAIL / Bounded in `73debc7` (asserted full signal invariance from 200-bar fit) | 5-cutoff forward index audit added; in-sample Johansen diagnostic scoped | **PASS (Bounded)** | Forward index diff = 0.0 across 5 cutoffs; Window 0 max $\Delta z < 2.1 \times 10^{-14}$; OOS bounds explicit. |
+| **9. Roll-Date Volume Metadata Confound** | Not audited in R2a | Interval-old volume assigned in Variant 1 vs new volume in baseline | **PASS (With R3 Protocol)** | Exactly 41 CB, 41 CSC, 16 ZO roll dates differ. Protocol defined for Task R3 to trace/freeze volume filters. |
 
 ---
 
@@ -45,7 +46,7 @@ Targeted acceptance verification was conducted by executing independent verifica
 
 ### 2.2 Item 2: Corrected Raw Initial Anchors [PASS]
 In commit `e84f06d`, Variant 1 and Variant 2 erroneously anchored $P(t_0) = P_{\text{v1}}(t_0)$, borrowing an ex-post backward-adjusted level that incorporated all future roll ratios through 2026.
-In commit `d08b187`, the builder explicitly anchors to the raw unadjusted price of the first held contract observed on $t_0$ (`2023-01-03`):
+In commit `d08b187` / `16542f8`, the builder explicitly anchors to the raw unadjusted price of the first held contract observed on $t_0$ (`2023-01-03`):
 
 | Symbol | Held Contract at $t_0$ | Raw Close $P_{\text{raw}}(t_0)$ | Variant 1 Close at $t_0$ | Variant 2 Close at $t_0$ | V1 Control Close at $t_0$ (Ex-post Backward) | Verdict |
 |---|---|---|---|---|---|---|
@@ -59,7 +60,7 @@ In commit `d08b187`, the builder explicitly anchors to the raw unadjusted price 
 ---
 
 ### 2.3 Item 3: Causal Selection vs. Delayed Schedule Reframing [PASS]
-- **Correction:** The protocol documentation (`doc/replication/roll_v2_protocol.md:58-86`) and manifest registry (`variants_manifest.json`) no longer claim that Variant 2 represents a "proven dynamic causal selection engine".
+- **Correction:** The protocol documentation (`doc/replication/roll_v2_protocol.md`) and manifest registry (`variants_manifest.json`) no longer claim that Variant 2 represents a "proven dynamic causal selection engine".
 - **Designation:** It is now explicitly titled `variant_2_delayed_volume_roll` and defined as a **fixed-schedule delayed-execution sensitivity diagnostic**.
 - **Assumptions Disclosed:**
   1. Inherits contract chain ordering and eligible outrights from baseline definitions.
@@ -72,7 +73,7 @@ In commit `d08b187`, the builder explicitly anchors to the raw unadjusted price 
 ### 2.4 Item 4: Explicit Contract Mapping & Ledger Alignment [PASS]
 Review Item 4 noted that in Variant 2, on execution day $T+1$, `raw_symbol` recorded the OLD contract (which generated the daily interval return), contradicting the previous review note that PASSed after-close holding.
 
-In `d08b187`, `<SYM>_unadjusted.csv` explicitly outputs both contract perspectives:
+In `d08b187` / `16542f8`, `<SYM>_unadjusted.csv` explicitly outputs both contract perspectives:
 1. `pre_close_contract`: The contract generating the daily close-to-close interval return across $[t-1, t]$.
 2. `after_close_contract`: The contract held after the close of day $t$ into the overnight period.
 3. `switch_executed`: Boolean indicating whether a roll switch occurred at day $t$'s close.
@@ -101,7 +102,7 @@ In `d08b187`, `<SYM>_unadjusted.csv` explicitly outputs both contract perspectiv
      On `2024-03-05`: `pre_close = CBJ4`, `after_close = CBK4`, `switch = True`.
 
 #### Downstream Ledger Accounting Specification for Task R3:
-To prevent any look-ahead or contract mismatch in Task R3:
+To prevent look-ahead or contract mismatch in Task R3:
 - **Mark-to-Market Daily Return:** Preexisting positions held overnight from $t-1$ into $t$ earn the daily price return of `pre_close_contract` across $[t-1, t]$.
 - **New Entries at Day $t$ Close:** Any trade signal filled at day $t$ close enters `after_close_contract`.
 - **Existing Position Roll at Day $t$ Close:** If `switch_executed == True`, existing open positions are rolled at day $t$ close from `pre_close_contract` to `after_close_contract`, incurring roll transaction costs (slippage + commissions) on both legs.
@@ -151,7 +152,7 @@ To prevent any look-ahead or contract mismatch in Task R3:
 
 ### 2.7 Item 7: Actual Missing Price Requests & Vault Accounting [PASS]
 In commit `e84f06d`, `audit_missing_dates` merely reported dropped weekend rows and missing product weekday bars from `build_report.json`.
-In commit `d08b187`, `audit_derived_price_requests()` was added to query the dated contract vault (`eligible_dated_contract_bars.csv.gz`) for every price lookup requested by Variant 1 and Variant 2:
+In commit `d08b187` / `16542f8`, `audit_derived_price_requests()` queries the dated contract vault (`eligible_dated_contract_bars.csv.gz`) for every price lookup requested by Variant 1 and Variant 2:
 
 | Symbol | Total Trading Dates | Variant 1 Price Lookups | Variant 1 Missing Lookups | Variant 2 Price Lookups | Variant 2 Missing Lookups | Variant 2 Valid Roll Switch Pairs |
 |---|---|---|---|---|---|---|
@@ -168,14 +169,14 @@ In commit `d08b187`, `audit_derived_price_requests()` was added to query the dat
 
 ### 2.8 Item 8: Truncation Invariance Audit & Diagnostic Claim Boundaries [PASS - BOUNDED]
 
-#### 2.8.1 Cutoff Truncation Invariance (Variant 1 Reconstruction)
+#### 2.8.1 Cutoff Truncation Invariance (`cutoff_truncation_invariance_conditional_on_prespecified_schedule`)
 - Evaluated across 5 declared cutoffs (`2023-12-29`, `2024-06-28`, `2024-12-31`, `2025-06-30`, `2025-12-31`).
 - For all 3 symbols (CB, CSC, ZO), the forward return index constructed up to each cutoff date is **bit-for-bit identical** to the full-history forward index up to that date (`forward_index_max_diff = 0.000000e+00`).
 - By contrast, the backward-adjusted baseline series undergoes massive level mutations on earlier dates as future rolls occur:
   - By `2024-12-31`, 16 subsequent rolls in CB multiply earlier prices by $1.462885$ (+46.29% level shift).
   - An analyst observing backward continuous prices in 2024 was looking at prices $31.64\%$ higher than actually observable in 2024.
 
-#### 2.8.2 Johansen In-Sample Window Refit Invariance (Window 0 Diagnostic)
+#### 2.8.2 Two-Window Scalar Rescaling Diagnostic (`two_window_scalar_rescaling_diagnostic`)
 - Evaluated on the first 200 estimation bars (ending `2023-10-24` for CB/CSC, `2023-10-18` for CSC/ZO):
   - **CB/CSC:** `trace_stat_diff = 0.0`, `beta_diff = 0.0`, `max_z_score_diff = 3.330669e-15`.
   - **CSC/ZO:** `trace_stat_diff = 0.0`, `beta_diff = 0.0`, `max_z_score_diff = 2.042810e-14`.
@@ -186,6 +187,32 @@ In commit `d08b187`, `audit_derived_price_requests()` was added to query the dat
 2. **In-Sample vs. Out-of-Sample Boundary:** The audit evaluates in-sample fitted $z$-scores across the estimation window. It does **not** evaluate out-of-sample (OOS) trading signals across the 592 (CB/CSC) and 596 (CSC/ZO) evaluation observations.
 3. **Variant Scope Boundary:** The 5-cutoff forward reconstruction tests Variant 1 conditional on the pre-specified baseline schedule. It does not test exported Variant 2 or dynamic causal schedule selection.
 4. **Mandate for Task R3:** Full signal invariance across the entire walk-forward backtest is **NOT** established by this diagnostic. Task R3 must directly compare actual walk-forward model gates, cointegration betas, $z$-scores, trade entry/exit triggers, fills, and integer contract sizing across the full period.
+
+---
+
+### 2.9 Item 9: Measured Volume Metadata Confound on Roll Dates [PASS - WITH R3 PROTOCOL]
+
+An independent empirical audit of volume series between `v1_control` and `variant_1_causal_forward_index` revealed that volume differs between the two variants on **exactly the roll dates**:
+- **CB:** 41 volume differences (all 41 coincide strictly with the 41 front roll dates; 0 differences on non-roll dates).
+  - *Sample row (2023-01-04):* `v1_control` volume = 15; `variant_1` volume = 10.
+  - *Sample row (2023-01-11):* `v1_control` volume = 56; `variant_1` volume = 36.
+- **CSC:** 41 volume differences (all 41 coincide strictly with the 41 front roll dates; 0 differences on non-roll dates).
+  - *Sample row (2023-01-03):* `v1_control` volume = 124; `variant_1` volume = 66.
+  - *Sample row (2023-01-06):* `v1_control` volume = 39; `variant_1` volume = 9.
+- **ZO:** 16 volume differences (all 16 coincide strictly with the 16 front roll dates; 0 differences on non-roll dates).
+  - *Sample row (2023-02-13):* `v1_control` volume = 111; `variant_1` volume = 95.
+
+#### Causal Origin of the Volume Difference:
+- In the baseline continuous series (`continuous_20261105`), the continuous builder assigned the **new contract's volume** on roll date $T$ (because the continuous bar's price calibration was tied to the new contract).
+- In `variant_1_causal_forward_index`, because the interval return across $[T-1, T]$ was generated by the old contract, the builder assigned the **interval old contract's volume** (`pre_close_contract`).
+
+#### Protocol & Impact for Task R3:
+- The statistical arbitrage engine includes volume/ADV liquidity constraints, candidate filters, or fill participation caps.
+- Therefore, comparing `v1_control` against `variant_1_causal_forward_index` cannot be treated as a *pure price-level attribution* if volume filters are active.
+- **Requirement for Task R3:**
+  1. Task R3 must trace candidate generation, volume-filter rejections, and fill quantities explicitly.
+  2. If trading signal or fill differences occur on roll dates, R3 must distinguish whether the difference was caused by price-level sizing vs. volume-filter rejections.
+  3. If necessary to isolate pure price-level effects, R3 should run an ablation freezing volume metadata to baseline levels.
 
 ---
 
@@ -224,10 +251,10 @@ The corrected dataset `data/future/backtest/roll_v2_20261112/data_variants_v2/` 
      - **CB/CSC:** Total return `-0.032922701999999915` (1 trade, -$329,227.02).
      - **CSC/ZO:** Total return `-0.038445273999999974` (2 trades, -$384,452.74).
 2. **Level Rescaling Sensitivity (`v1_control` vs `variant_1_causal_forward_index`):**
-   - Daily returns are identical.
-   - Isolates the pure effect of price level rescaling ($P_{\text{raw}}(t_0)$ anchor vs backward-rescaled level) on integer contract sizing, cash weighting, and dollar PnL.
+   - Daily price returns are identical.
+   - Isolates the effect of price level rescaling ($P_{\text{raw}}(t_0)$ anchor vs backward-rescaled level) on integer contract sizing, cash weighting, and dollar PnL, taking account of the roll-date volume metadata confound.
 3. **Roll Timing Sensitivity (`variant_1_causal_forward_index` vs `variant_2_delayed_volume_roll`):**
    - Both share the exact same raw initial anchor $P_{\text{raw}}(t_0)$.
    - Isolates the pure effect of lagging roll execution by 1 day to $T+1$ close (eliminating same-day volume lookahead) on cointegration gate pass rates, model betas, spread $z$-scores, and trade execution timing.
 4. **No New Live Engine Demanded:**
-   - As instructed, the three available variants provide a complete, clean, orthogonal framework for fixed-schedule offline sensitivity testing. No dynamic live contract selection engine or additional variants are required for R3.
+   - The three available variants provide a complete, clean, orthogonal framework for fixed-schedule offline sensitivity testing. No dynamic live contract selection engine or additional variants are required for R3.
