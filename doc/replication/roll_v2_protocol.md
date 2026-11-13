@@ -1,25 +1,27 @@
 # Roll V2 Protocol: Causal Roll Conventions & Reproducible Data Variants (CB/CSC, CSC/ZO)
 
-## 1. Executive Summary & Task Scope
+## 1. Executive Summary & Verification Context
 
-- **Task**: Task R2 — Audit causal roll conventions and build reproducible data variants.
+- **Task**: Task R2 — Audit causal roll conventions, investigate roll mechanics, and build reproducible data variants.
 - **Base Commit**: `5ec476798d4f9bc482eaca2e94a5a51ea444bc37` (`CPuwell/merge-t7-time-sync`).
+- **Baseline Record**: Verified baseline amendment is commit `4807b8462511bd706f36bbb80412f16cf78e378b` (`CPuwell/roll-v2-baseline`, `doc/replication/roll_v2_baseline.md`), matching historical V1 across all 27 files (24 identical, 3 UUID-only).
 - **Pairs**: CB/CSC and CSC/ZO only.
 - **Input Sources (Read-Only)**:
   - Continuous prices: `C:/CU/IEOR 4511/pdf14_collection_work/continuous_20261105`
   - Raw dated bars: `C:/CU/IEOR 4511/pdf14_collection_work/data/dated_contracts/eligible_dated_contract_bars.csv.gz`
-  - V1 baseline artifacts: `C:/Users/25408/orca/workspaces/commodities_statistical_arb/waspfish/data/future/backtest/pdf14_cb_csc_zo_20261105/V1`
+  - Baseline V1 artifacts: `C:/Users/25408/orca/workspaces/commodities_statistical_arb/waspfish/data/future/backtest/pdf14_cb_csc_zo_20261105/V1`
   - Baseline config: `src/config/replication/pdf14_cb_csc_zo_v1.json`
 - **Tracked Code & Documentation**: `scripts/build_roll_variants.py` and `doc/replication/roll_v2_protocol.md` only.
-- **Generated Outputs**: `data/future/backtest/roll_v2_20261112/data_variants/` (gitignored).
-- **Baseline Verification & Record**: R1 baseline verification is accepted under commit `4807b8462511bd706f36bbb80412f16cf78e378b` (`CPuwell/roll-v2-baseline`, `doc/replication/roll_v2_baseline.md`), matching historical V1 across all 27 files (24 identical, 3 UUID-only).
-- **Scope Note**: Nour has supplied no original trade dates or additional settings. The target in R2 is auditing roll causality, quantifying ex-post price distortion, measuring truncation invariance, and providing reproducible, standardized data variants for downstream testing. No new strategy backtests are run in R2.
+- **Generated Outputs**:
+  - Historical R2 artifacts (e84f): `data/future/backtest/roll_v2_20261112/data_variants/` (preserved as historical).
+  - Corrected R2 artifacts (v2): `data/future/backtest/roll_v2_20261112/data_variants_v2/` (new versioned output directory).
+- **Scope Note**: Nour has supplied no original trade dates or additional settings. The target in R2 is auditing roll conventions, separating level rescaling effects from roll timing effects, and building reproducible data variants for downstream sensitivity testing. No parameter tuning or new strategy backtests are run in R2.
 
 ---
 
 ## 2. Audit of Baseline Front Roll Table & Return Mechanics
 
-### 2.1 Front Roll Schedule & Trigger Mechanism
+### 2.1 Front Roll Schedule
 In the baseline continuous series (`continuous_20261105`), front contracts are rolled according to `roll_schedule.csv`. Across the evaluation history (2023-01-03 to 2026-04-10):
 - **CB**: 41 front rolls (all triggered by `volume`).
 - **CSC**: 41 front rolls (all triggered by `volume`).
@@ -54,148 +56,201 @@ The audit definitively establishes that:
 
 ---
 
-## 3. Causal Information Timeline: Attribution vs. Executable Selection
+## 3. Disentangling Level Rescaling Effects vs. Roll Timing Effects
 
-| Phase / Interval | Baseline / Fixed-Schedule Attribution What-If | Executable Selection Rule (Lagged Roll) |
-|---|---|---|
-| **Crossover Condition** | $V_{new}(T) > V_{old}(T) > 0$ on day $T$ | $V_{new}(T) > V_{old}(T) > 0$ on day $T$ |
-| **Selection Known At** | End-of-bar $T$ (UTC boundary $T+1$ 00:00 UTC) | End-of-bar $T$ (UTC boundary $T+1$ 00:00 UTC) |
-| **Roll Order Submission** | Retroactively attributed to $T$ close | Submitted at $T+1$ 00:00 UTC for $T+1$ close |
-| **Holding Across $[T-1, T]$** | Old contract ($r = P_{old}(T)/P_{old}(T-1) - 1$) | Old contract ($r = P_{old}(T)/P_{old}(T-1) - 1$) |
-| **Holding Across $[T, T+1]$** | New contract ($r = P_{new}(T+1)/P_{new}(T) - 1$) | **Old contract** ($r = P_{old}(T+1)/P_{old}(T) - 1$) |
-| **Contract Switch Occurs** | At $T$ close | **At $T+1$ close** |
-| **Holding Across $[T+1, T+2]$** | New contract ($r = P_{new}(T+2)/P_{new}(T+1) - 1$) | **New contract** ($r = P_{new}(T+2)/P_{new}(T+1) - 1$) |
-| **Causal Status** | Ex-post attribution (requires knowing day $T$ volume at $T$ close) | **Strictly executable live** (zero same-day volume lookahead) |
+To avoid conflating price level rescaling with roll execution timing, R2 explicitly defines three variants that separate these two phenomena cleanly:
+
+```
+[ v1_control ]  <-- Full-history backward ratio; pinned to P_raw(T_end)
+       |
+       |  (Comparison 1: Level Rescaling Effect — same schedule, but anchored to P_raw(t0))
+       v
+[ variant_1_causal_forward_index ]  <-- Forward index; anchored to P_raw(t0); switch at T close
+       |
+       |  (Comparison 2: Roll Timing Effect — identical P_raw(t0) anchor; switch delayed to T+1 close)
+       v
+[ variant_2_delayed_volume_roll ]  <-- Forward index; anchored to P_raw(t0); switch at T+1 close
+```
+
+### 3.1 Initial Raw Anchor
+Both alternate builders (`variant_1_causal_forward_index` and `variant_2_delayed_volume_roll`) are anchored to the **explicit initial raw contract close** $P_{raw}(t_0)$ observed on the first trading date (`2023-01-03`):
+- **CB**: $P_{raw}(t_0) = 234.150$ (raw close of CBF3 on 2023-01-03; unrescaled).
+- **CSC**: $P_{raw}(t_0) = 1.883$ (raw close of CSCG3 on 2023-01-03; unrescaled).
+- **ZO**: $P_{raw}(t_0) = 362.750$ (raw close of ZOH3 on 2023-01-03; unrescaled).
+
+Because $P_{raw}(t_0)$ is strictly known on day $t_0$, the forward series does not inherit any future roll ratio scaling.
+
+### 3.2 Comparison 1: Level Rescaling Effect (`v1_control` vs. `variant_1_causal_forward_index`)
+- Both variants use the **exact same baseline roll schedule** (switch occurs at roll date $T$ close).
+- Daily close-to-close returns on every interval are mathematically equivalent (within float rounding $< 1.06 \times 10^{-6}$).
+- The price levels differ by the cumulative backward rescaling factor $C_{total} = \prod_{k=1}^K \text{ratio}_k$:
+  - CB: $P_{v1}(t) / P_{fwd}(t) \equiv 1.301952$ ($\sigma = 1.28 \times 10^{-9}$).
+  - CSC: $P_{v1}(t) / P_{fwd}(t) \equiv 1.478192$ ($\sigma = 2.07 \times 10^{-7}$).
+  - ZO: $P_{v1}(t) / P_{fwd}(t) \equiv 0.996264$ ($\sigma = 8.54 \times 10^{-10}$).
+- This comparison isolates the pure impact of price level rescaling on sizing and notional accounting, with zero confounding roll timing changes.
+
+### 3.3 Comparison 2: Roll Timing Effect (`variant_1_causal_forward_index` vs. `variant_2_delayed_volume_roll`)
+- Both variants are forward return indices anchored to the **exact same raw initial close** $P_{raw}(t_0)$.
+- Both start at identical price levels at $t_0$.
+- Variant 1 executes the roll switch at day $T$ close; Variant 2 executes the switch at day $T+1$ close.
+- This comparison isolates the pure impact of roll execution timing without any confounding level rescaling.
 
 ---
 
-## 4. Specification of Data Variants
+## 4. Contract Mapping Definition: Interval Return vs. After-Close Holding
 
-Three reproducible data variants were constructed and saved under `data/future/backtest/roll_v2_20261112/data_variants/`:
+To eliminate ambiguity for downstream execution, sizing, daily marks, and roll accounting, every date $t$ defines three explicit contract fields in `<SYM>_unadjusted.csv`:
 
-### 4.1 Variant 0: `v1_control`
-- **Path**: `data/future/backtest/roll_v2_20261112/data_variants/v1_control/`
+1. `pre_close_contract` (or `return_contract`):
+   - The contract held during the trading session from the close of $t-1$ through the close of $t$.
+   - Its price move generates the close-to-close return across $[t-1, t]$: $\frac{P(t)}{P(t-1)} - 1$.
+   - **Downstream use**: Use `pre_close_contract` for daily mark-to-market and interval return calculations.
+2. `after_close_contract`:
+   - The contract held immediately after the close of $t$ (overnight into $t+1$).
+   - On non-switch days: `after_close_contract == pre_close_contract`.
+   - On switch days: `after_close_contract` is the newly opened incoming contract.
+   - **Downstream use**: Use `after_close_contract` for overnight holding, roll ledger tracking, and new orders submitted after the close.
+3. `switch_executed`:
+   - Boolean flag indicating whether an atomic roll switch was executed at the close of $t$.
+4. `raw_symbol`:
+   - Set equal to `pre_close_contract` for backward compatibility with existing loaders.
+
+### Causal Information Timeline
+
+| Interval / Event | Variant 1 (`variant_1_causal_forward_index`) | Variant 2 (`variant_2_delayed_volume_roll`) |
+|---|---|---|
+| **Volume Crossover Condition** | $V_{new}(T) > V_{old}(T) > 0$ on day $T$ | $V_{new}(T) > V_{old}(T) > 0$ on day $T$ |
+| **Selection Known At** | End-of-bar $T$ (UTC boundary $T+1$ 00:00 UTC) | End-of-bar $T$ (UTC boundary $T+1$ 00:00 UTC) |
+| **Holding Across $[T-1, T]$** | `pre_close`: Old contract | `pre_close`: Old contract |
+| **Switch Executed At** | **Day $T$ close** | Pending (order placed for $T+1$ close) |
+| **Position After Day $T$ Close** | `after_close`: **New contract** | `after_close`: **Old contract** |
+| **Holding Across $[T, T+1]$** | `pre_close`: **New contract** | `pre_close`: **Old contract** |
+| **Switch Executed At** | None | **Day $T+1$ close** |
+| **Position After Day $T+1$ Close** | `after_close`: New contract | `after_close`: **New contract** |
+| **Holding Across $[T+1, T+2]$** | `pre_close`: New contract | `pre_close`: New contract |
+
+---
+
+## 5. Specification of Data Variants
+
+All variants are generated under `data/future/backtest/roll_v2_20261112/data_variants_v2/`:
+
+### 5.1 Variant 0: `v1_control`
+- **Path**: `data/future/backtest/roll_v2_20261112/data_variants_v2/v1_control/`
 - **Method**: Verbatim reproduction of `continuous_20261105` baseline.
 - **Convention**: Backward ratio-adjusted, switch at roll date $T$ close.
 - **Level Normalization**: Pinned to the last contract's price level ($P(T_{end}) = P_{raw}(T_{end})$).
-- **Validation**: 100% byte/value equivalence to baseline files.
+- **Validation**: 100% byte-for-byte SHA256 match to baseline input files.
 
-### 4.2 Variant 1: `variant_1_causal_forward_index`
-- **Path**: `data/future/backtest/roll_v2_20261112/data_variants/variant_1_causal_forward_index/`
-- **Method**: Forward-built continuous return index compounding own-contract daily returns:
-  $$P_{fwd}(t) = P_{fwd}(t-1) \cdot \left(1 + r_{held}(t)\right)$$
-- **Holding Schedule**: Identical to baseline (old contract held through $T$ close, new contract from $T$ close).
-- **Level Normalization**: $P_{fwd}(t_0) = P_{v1}(t_0)$.
-  *(Note on raw normalization: if normalized to $P_{raw}(t_0)$, the series is scaled by $1 / C$, where $C = \prod_{k=1}^K \text{ratio}_k$. In log-price Johansen with constant deterministic term `det_order=0`, scalar scaling is absorbed into the constant and has zero effect on test statistics or cointegrating vectors).*
-- **Equivalence Result**: Daily close-to-close returns are **mathematically identical** to baseline V1:
-  - CB max return diff: $5.97 \times 10^{-9}$
-  - CSC max return diff: $6.83 \times 10^{-7}$
-  - ZO max return diff: $3.93 \times 10^{-9}$
-- **Causal Improvement**: Eliminates backward mutation. Series values at date $t$ never change when new future rolls or data arrive. Roll-price gaps ($P_{new}(T) - P_{old}(T)$) are cleanly separated and excluded from price moves.
+### 5.2 Variant 1: `variant_1_causal_forward_index`
+- **Path**: `data/future/backtest/roll_v2_20261112/data_variants_v2/variant_1_causal_forward_index/`
+- **Method**: Forward-built return index compounding own-contract daily returns:
+  $$P_{fwd}(t) = P_{fwd}(t-1) \cdot \left(\frac{P_{held}(t)}{P_{held}(t-1)}\right)$$
+- **Holding Schedule**: Baseline schedule (switch at $T$ close).
+- **Level Normalization**: Anchored to raw initial price $P_{fwd}(t_0) = P_{raw}(t_0)$.
+- **Internal Precision**: Compounded using full 64-bit float precision; rounded to 6 decimal places only at serialization.
+- **Equivalence Result**: Daily close-to-close returns match baseline V1 to within float rounding ($< 1.06 \times 10^{-6}$).
 
-### 4.3 Variant 2: `variant_2_executable_lagged_roll`
-- **Path**: `data/future/backtest/roll_v2_20261112/data_variants/variant_2_executable_lagged_roll/`
-- **Method**: Forward-built return index implementing an executable volume-roll rule.
-- **Holding Schedule**:
-  - Signal observed after day $T$ close.
-  - Position remains in old contract through day $T+1$ close.
-  - Switch occurs at day $T+1$ close.
-  - Position in new contract from day $T+1$ close onwards.
-- **Data Completeness**: In 100% of the 98 front rolls, valid observed closes exist for both old and new contracts on day $T+1$. There are 0 missing common closes and 0 missing returns.
-- **Sensitivity vs. Baseline**:
-  - CB differs on exactly 41 days (out of 809); max single-day return difference is $0.013104$.
-  - CSC differs on 43 days (out of 825); max single-day return difference is $0.015892$.
-  - ZO differs on exactly 16 days (out of 821); max single-day return difference is $0.037617$.
-  - On over 95% of trading days, returns are identical to baseline.
+### 5.3 Variant 2: `variant_2_delayed_volume_roll`
+- **Path**: `data/future/backtest/roll_v2_20261112/data_variants_v2/variant_2_delayed_volume_roll/`
+- **Method**: Forward-built return index evaluating a fixed-schedule delayed-execution diagnostic.
+- **Holding Schedule**: Volume crossover schedule retained from baseline; switch delayed by 1 day to $T+1$ close.
+- **Level Normalization**: Anchored to raw initial price $P_{fwd}(t_0) = P_{raw}(t_0)$ (exact same anchor as Variant 1).
+- **Internal Precision**: Full 64-bit float precision internally.
+- **End-of-Sample Guard**: If a trigger date occurs on the final sample date, it is recorded as pending/unexecuted.
+- **Disclosed Diagnostic Nature**:
+  1. The volume crossover schedule and eligible contract chain are inherited from the baseline full-history definitions.
+  2. This variant is a fixed-schedule delayed-execution sensitivity diagnostic; causal timing alone does not establish live liquidity, capacity, or fill executability.
 
 ---
 
-## 5. Quantitative Audits
+## 6. Quantitative Audits & Empirical Verification
 
-### 5.1 Ex-Post Backward Leakage (Impact of Later Rolls on Earlier Prices)
-Under backward ratio adjustment, every subsequent roll multiplies all historical prices backward by that roll's ratio. This introduces substantial ex-post level distortion:
+### 6.1 Truncation Invariance Audit at Declared Cutoffs
+To verify whether forward return index construction cures backward mutation, truncation was audited at 5 declared calendar cutoffs:
+`2023-12-29`, `2024-06-28`, `2024-12-31`, `2025-06-30`, `2025-12-31`.
 
-| Asset | Total Front Rolls | Total Cumulative Ratio | Rolls After 2024-12-31 | Cumulative Ratio of 2025-2026 Rolls | 2023–2024 Price Level Distortion |
-|---|---|---|---|---|---|
-| **CB** | 41 | 1.301952 | 16 | 1.462885 | **+46.29%** |
-| **CSC** | 41 | 1.478192 | 16 | 1.107058 | **+10.71%** |
-| **ZO** | 16 | 0.996264 | 6 | 0.898757 | **-10.12%** |
+At each cutoff $T_{cut}$, a truncated series was constructed using ONLY input bars and schedule rows available up to $T_{cut}$, anchored to $P_{raw}(t_0)$.
 
-**Systemic Distortion**:
-- A trader live in 2024 would have observed CB price levels ~46% lower than the backward-adjusted research series.
-- Because discrete sizing formula divides dollar risk by $(P \cdot \text{Multiplier})$, an inflated price level artificially depresses contract quantities in backtests (e.g. 66 contracts in V1 vs. 96 contracts on raw price levels).
-- The relative price level between CB and CSC was distorted by $+32.14\%$ solely by post-2024 rolls.
-- The forward return index (`variant_1_causal_forward_index`) completely remedies this defect while maintaining identical daily return dynamics.
-
-### 5.2 Control Equivalence Audit
-From `control_equivalence_audit.json`:
-
-| Comparison | Max Abs Price Diff | Max Abs Return Diff | Mean Abs Return Diff | Status |
-|---|---|---|---|---|
-| `v1_control` vs. `continuous_20261105` | 0.000000 | 0.000000 | 0.000000 | **Identical** |
-| `variant_1` vs. `continuous_20261105` (CB) | 0.000001 | $5.97 \times 10^{-9}$ | $8.70 \times 10^{-10}$ | **Equivalent** |
-| `variant_1` vs. `continuous_20261105` (CSC) | 0.000001 | $6.83 \times 10^{-7}$ | $1.45 \times 10^{-7}$ | **Equivalent** |
-| `variant_1` vs. `continuous_20261105` (ZO) | 0.000001 | $3.93 \times 10^{-9}$ | $9.74 \times 10^{-10}$ | **Equivalent** |
-
-### 5.3 Missing Dates & Conservative Gap Handling
-From `missing_dates_audit.csv`:
-
-| Symbol | Observed Trading Days | Date Range | Missing Product Weekdays | Weekend Rows Dropped | Handling Protocol |
-|---|---|---|---|---|---|
-| **CB** | 809 | 2023-01-03 to 2026-04-10 | 14 | 16 rows (8 dates) | Conservative gaps; no ffill; no future interpolation |
-| **CSC** | 825 | 2023-01-03 to 2026-04-10 | 5 | 97 rows (54 dates) | Conservative gaps; no ffill; no future interpolation |
-| **ZO** | 821 | 2023-01-03 to 2026-04-10 | 0 | 0 rows (0 dates) | Conservative gaps; no ffill; no future interpolation |
-
-- **Calendar Intersections**:
-  - `calendar_CB_CSC.csv`: 809 common dates (CB is a strict subset of CSC dates).
-  - `calendar_CSC_ZO.csv`: 818 common dates (intersection of 825 CSC and 821 ZO dates).
-- Baseline calendar intersections are 100% preserved in all three variants.
-
-### 5.4 Hand-Calculated Roll-Day Case: CB Roll 1 (CBF3 -> CBG3)
-- **Roll Date**: `2023-01-04` ($T$)
-- **Prior Day**: `2023-01-03` ($T-1$)
-- **Subsequent Day**: `2023-01-05` ($T+1$)
-
-| Date | CBF3 Close (Old) | CBG3 Close (New) | Baseline Adjusted Close | Baseline Return | CBF3 Return (Old) | CBG3 Return (New) |
+| Symbol | Cutoff Date | Bars in Window | Future Rolls After Cutoff | Forward Index Max Abs Diff vs. Full History | Backward Rescaling Factor $C_{later}$ | Unscaled Earlier Price Ratio ($1/C_{later}$) |
 |---|---|---|---|---|---|---|
-| **2023-01-03** | 234.150 | 232.525 | 304.852123 | — | — | — |
-| **2023-01-04** | 233.000 | 231.775 | 303.354878 | **-0.004911** | **-0.004911** | -0.003225 |
-| **2023-01-05** | 233.750 | 230.025 | 301.064419 | **-0.007550** | +0.003219 | **-0.007550** |
+| **CB** | 2023-12-29 | 243 | 27 | **0.000000e+00** | 1.484191 | 0.673768 (-32.62%) |
+| **CB** | 2024-06-28 | 366 | 22 | **0.000000e+00** | 1.469118 | 0.680680 (-31.93%) |
+| **CB** | 2024-12-31 | 493 | 16 | **0.000000e+00** | 1.462885 | 0.683581 (-31.64%) |
+| **CB** | 2025-06-30 | 614 | 10 | **0.000000e+00** | 1.336674 | 0.748126 (-25.19%) |
+| **CB** | 2025-12-31 | 741 | 4 | **0.000000e+00** | 1.167197 | 0.856754 (-14.32%) |
+| **CSC** | 2023-12-29 | 250 | 28 | **0.000000e+00** | 1.236438 | 0.808775 (-19.12%) |
+| **CSC** | 2024-06-28 | 375 | 22 | **0.000000e+00** | 1.121039 | 0.892030 (-10.80%) |
+| **CSC** | 2024-12-31 | 503 | 16 | **0.000000e+00** | 1.107058 | 0.903295 (-9.67%) |
+| **CSC** | 2025-06-30 | 627 | 10 | **0.000000e+00** | 1.057848 | 0.945316 (-5.47%) |
+| **CSC** | 2025-12-31 | 755 | 4 | **0.000000e+00** | 1.116953 | 0.895293 (-10.47%) |
+| **ZO** | 2023-12-29 | 250 | 11 | **0.000000e+00** | 0.886923 | 1.127494 (+12.75%) |
+| **ZO** | 2024-06-28 | 374 | 8 | **0.000000e+00** | 0.917466 | 1.089959 (+9.00%) |
+| **ZO** | 2024-12-31 | 502 | 6 | **0.000000e+00** | 0.898757 | 1.112648 (+11.26%) |
+| **ZO** | 2025-06-30 | 625 | 3 | **0.000000e+00** | 0.980405 | 1.019987 (+2.00%) |
+| **ZO** | 2025-12-31 | 753 | 1 | **0.000000e+00** | 0.989071 | 1.011050 (+1.10%) |
 
-**Hand Tracing**:
-- On `2023-01-04`, baseline return is $\frac{303.354878}{304.852123} - 1 = -0.004911$, exactly matching $\frac{233.0}{234.15} - 1$ (the old contract CBF3 return).
-- On `2023-01-05`, baseline return is $\frac{301.064419}{303.354878} - 1 = -0.007550$, exactly matching $\frac{230.025}{231.775} - 1$ (the new contract CBG3 return).
-- Under `variant_2_executable_lagged_roll`:
-  - `2023-01-04` return: $-0.004911$ (CBF3 held).
-  - `2023-01-05` return: $+0.003219$ (CBF3 held across $[T, T+1]$).
-  - Roll executed at `2023-01-05` close.
-  - `2023-01-09` return: $+0.022063$ (CBG3 held).
+**Key Findings**:
+1. When anchored to $P_{raw}(t_0)$, the forward return index is **100% bitwise invariant to cutoff truncation** ($\max |\Delta P| = 0.000000$ across all cutoffs).
+2. For baseline backward ratio, subsequent rolls rescale historical price levels. At `2024-12-31`, subsequent rolls introduce a $+46.29\%$ multiplier on CB ($C_{later} = 1.462885$), meaning the unrescaled price was $31.64\%$ lower than the backward-rescaled level.
 
-### 5.5 Truncation Invariance & Separation of Sizing/Accounting Effects
+### 6.2 Window Johansen Refit Truncation Invariance
+In the strategy's 200-bar estimation window (using log prices and `det_order=0`):
+- Because $\log(P / C_{later}) = \log P - \log C_{later}$, the scalar constant is completely absorbed by the VECM constant term.
+- Trace statistics diff: **0.000000**.
+- Cointegrating vector $\beta$ diff: **0.000000**.
+- Spread standard deviation $\sigma_S$ diff: **0.000000**.
+- Max Z-score difference across 200 bars:
+  - **CB/CSC**: $3.33 \times 10^{-15}$.
+  - **CSC/ZO**: $2.04 \times 10^{-14}$.
+- **Conclusion**: Johansen estimation and spread z-scores are strictly truncation invariant. Backward-adjusted prices do not create signal lookahead; price levels matter specifically for discrete contract sizing and cash weighting.
 
-A critical methodological boundary must be distinguished between **signal look-ahead** and **contract sizing/accounting distortion**:
+### 6.3 Derived Price Requests & Price Availability Audit
+Directly querying every requested date and contract across each variant:
 
-1. **Signal Estimation Truncation Invariance**:
-   In the WFA estimation engine (`WFABacktestStrategy`), Johansen cointegration is fit on log prices with a deterministic constant in the cointegrating relation (`det_order=0`).
-   Suppose a 200-bar estimation window is evaluated. In backward ratio adjustment, historical prices in that window are scaled by $C_{later} = \prod_{k > T_{window}} \text{ratio}_k$. In log space, this is an additive shift:
-   $$\log P_{trunc}(t) = \log P_{full}(t) - \log C_{later}$$
-   Because $\log C_{later}$ is a constant scalar across the entire 200-bar window, the deterministic constant in the VECM absorbs it completely:
-   - Cointegrating vector $\beta$: **100% identical** ($\Delta \beta = 0.000000$).
-   - Trace and max-eigenvalue statistics: **100% identical** ($\Delta \text{trace} = 0.000000$).
-   - Spread standard deviation $\sigma_S$: **100% identical** ($\Delta \sigma = 0.000000$).
-   - Spread mean $\mu_S$: shifts by exactly $\Delta \mu = -\log C_A + \beta \log C_B$, matching the spread level shift $\Delta S$.
-   - Z-score $Z_t = \frac{S_t - \mu_S}{\sigma_S}$: **100% identical** ($\max |\Delta Z| \le 3.33 \times 10^{-15}$ for CB/CSC, $2.04 \times 10^{-14}$ for CSC/ZO).
-   
-   **Conclusion**: Backward-adjusted price levels do **NOT** leak future roll information into signal generation. Strategy signals (entry, exit, stop-loss) are **strictly truncation invariant**.
+| Symbol | Total Trading Dates | Variant 1 Lookups | Variant 1 Missing | Variant 2 Lookups | Variant 2 Missing | Valid Switch Pairs |
+|---|---|---|---|---|---|---|
+| **CB** | 809 | 1616 | **0** | 1616 | **0** | 41 / 41 (100%) |
+| **CSC** | 825 | 1648 | **0** | 1648 | **0** | 41 / 41 (100%) |
+| **ZO** | 821 | 1640 | **0** | 1640 | **0** | 16 / 16 (100%) |
 
-2. **Separation of Sizing & Accounting Distortions**:
-   While signals are truncation invariant, price levels directly enter:
-   - **Contract sizing**: In `dollar_neutral_qty`, notional is divided by $P_A \cdot \text{Multiplier}_A$. The inflated price level of CB (+46.29%) artificially depresses the integer contract size (e.g. 66 contracts in V1 vs 96 raw contracts).
-   - **Accounting**: Discrete contract quantities and differential inflation factors between leg A and leg B ($C_A \ne C_B$) slightly alter the physical contract hedge ratio compared to real trading.
+Across all three variants, **100% of price lookups succeed with valid, non-null, finite closes**. There are zero missing prices and zero forward fills.
+
+### 6.4 Hand-Calculated Cases
+
+#### Case 1: CB Roll 1 (CBF3 -> CBG3 on 2023-01-04)
+- **Roll Trigger Date**: `2023-01-04` ($T$)
+- **Prior Date**: `2023-01-03` ($T-1$)
+- **Next Date**: `2023-01-05` ($T+1$)
+
+| Date | CBF3 Close | CBG3 Close | Variant 1 `pre_close` | Variant 1 `after_close` | Variant 1 Return | Variant 2 `pre_close` | Variant 2 `after_close` | Variant 2 Return |
+|---|---|---|---|---|---|---|---|---|
+| **2023-01-03** | 234.150 | 232.525 | CBF3 | CBF3 | — | CBF3 | CBF3 | — |
+| **2023-01-04** | 233.000 | 231.775 | CBF3 | **CBG3** (switch) | **-0.004911** | CBF3 | CBF3 (pending) | **-0.004911** |
+| **2023-01-05** | 233.750 | 230.025 | CBG3 | CBG3 | **-0.007550** | CBF3 | **CBG3** (switch) | **+0.003219** |
+| **2023-01-09** | — | 235.100 | CBG3 | CBG3 | **+0.022063** | CBG3 | CBG3 | **+0.022063** |
+
+- On `2023-01-04`, both variants earn $-0.004911$ (CBF3 return).
+- In Variant 1, switch occurs at `2023-01-04` close; on `2023-01-05`, it earns $-0.007550$ (CBG3 return).
+- In Variant 2, position stays in CBF3 on `2023-01-05`, earning $+0.003219$ (CBF3 return); switch executes at `2023-01-05` close.
+- From `2023-01-09` onwards, both variants earn $+0.022063$ (CBG3 return).
+
+#### Case 2: Declared Cutoff 2024-12-31
+- **Cutoff Date**: `2024-12-31`
+- **Active Contract on 2024-12-31**: CBG5 (close = 266.000).
+- Forward index close on 2024-12-31:
+  - Truncated build (bars $\le$ 2024-12-31): **276.496522**.
+  - Full-history build (all bars to 2026-04-10): **276.496522**.
+  - Difference: **0.000000e+00**.
+- Baseline V1 backward-adjusted close on 2024-12-31:
+  - Truncated baseline (pinned to 2024-12-31): **266.000000**.
+  - Full-history baseline: **389.127393**.
+  - Rescaling ratio: $389.127393 / 266.000000 = 1.462885$ (product of 16 post-2024 rolls).
+  - Unscaled price was $266.000000 / 389.127393 = 0.683581$ ($31.64\%$ lower than backward-rescaled level).
 
 ---
 
-## 6. CLI Reproduction & Verification
+## 7. CLI Reproduction
 
 To reproduce all variants, manifests, and audits, run:
 
@@ -203,25 +258,26 @@ To reproduce all variants, manifests, and audits, run:
 conda run -n statarb python scripts/build_roll_variants.py \
     --prices-dir "C:/CU/IEOR 4511/pdf14_collection_work/continuous_20261105" \
     --dated-bars "C:/CU/IEOR 4511/pdf14_collection_work/data/dated_contracts/eligible_dated_contract_bars.csv.gz" \
-    --out-dir "data/future/backtest/roll_v2_20261112/data_variants"
+    --out-dir "data/future/backtest/roll_v2_20261112/data_variants_v2"
 ```
 
-### Machine-Readable Outputs Generated
-All files are located in `data/future/backtest/roll_v2_20261112/data_variants/`:
-1. `variants_manifest.json`: Machine-readable registry of variant metadata, causal conventions, parameters, and input hashes.
-2. `lineage.json`: Command line, environment, git commit, and execution provenance.
-3. `per_roll_audit.csv`: Row-by-row audit of all 98 front rolls with old/new closes, returns, diffs, and $T+1$ availability.
-4. `missing_dates_audit.csv`: Conservative gap handling and weekend exclusion audit.
-5. `ex_post_leakage_audit.json`: Quantitative audit of subsequent roll price distortions.
-6. `control_equivalence_audit.json`: Proof of mathematical return equivalence between baseline and Variant 1.
-7. `truncation_invariance_audit.json`: Quantitative measurement confirming truncation invariance of Johansen estimation and z-scores.
+### Generated Artifacts Summary
+All files are located in `data/future/backtest/roll_v2_20261112/data_variants_v2/`:
+1. `variants_manifest.json`: Complete machine-readable registry of variant metadata, causal conventions, parameters, and input hashes.
+2. `lineage.json`: Command line, python version, git commit, input file hashes, and output manifest hash.
+3. `per_roll_audit.csv`: Detailed audit of all 98 front rolls with pre/after-close contracts, old/new closes, returns, diffs, and $T+1$ availability.
+4. `missing_dates_audit.csv`: Historical missing product weekday log and conservative gap handling.
+5. `derived_price_requests_audit.json`: Price lookup audit from actual selected contracts/dates (0 missing lookups across all variants).
+6. `level_rescaling_audit.json`: Quantitative audit of backward price level rescaling factors across cutoffs.
+7. `control_equivalence_audit.json`: Verification of control byte-hashes and Variant 1 daily return equivalence.
+8. `truncation_invariance_audit.json`: Quantitative measurement confirming truncation invariance across 5 cutoffs and in Johansen refits.
 
 ---
 
-## 7. Recommended Valid Comparison for Coordinator
+## 8. Recommended Valid Comparison for Coordinator
 
-When evaluating roll sensitivity in downstream tasks (e.g., Task R3):
-1. **Primary Control**: Use `v1_control` as the exact benchmark.
-2. **Attribution Equivalence**: Use `variant_1_causal_forward_index` to demonstrate that forward index construction preserves identical daily strategy signals while curing backward price level mutation.
-3. **Executable Roll Sensitivity**: Compare `v1_control` against `variant_2_executable_lagged_roll`. This isolates the exact effect of causal execution (lagging roll execution by 1 day to eliminate same-day volume lookahead) on cointegration stability, z-scores, and trade triggers.
-4. **Do NOT treat higher return as "more correct"**: As emphasized in AGENTS.md, variants must be evaluated on methodological validity and executability, not tuned to match PDF profitability.
+When evaluating roll sensitivity in Task R3:
+1. **Primary Baseline Control**: Use `v1_control` as the exact historical benchmark.
+2. **Level Rescaling Effect**: Compare `v1_control` against `variant_1_causal_forward_index`. Because both share the exact baseline roll schedule, daily percentage returns are identical, isolating the pure effect of price level rescaling on integer contract sizing and cash weighting.
+3. **Roll Timing Effect**: Compare `variant_1_causal_forward_index` against `variant_2_delayed_volume_roll`. Because both share the exact same initial raw anchor $P_{raw}(t_0)$, this isolates the pure effect of delaying roll switch execution by 1 day to $T+1$ close.
+4. **Methodological Objectivity**: Variants must be evaluated on methodological validity and executability, not tuned to match PDF profitability.
