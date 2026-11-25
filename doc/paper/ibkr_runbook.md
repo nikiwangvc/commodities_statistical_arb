@@ -129,6 +129,8 @@ With `-IbkrDir`, provide separate `main/` and `diag_d1/` inputs under that direc
 
 ### (d) Place main tickets in Paper
 
+The optional API placement workflow uses the standalone trader's `place --yes` command and an interactive confirmation. Keep any future `-Place` switch opt-in. The current `run_daily.ps1` produces tickets and reconciles evidence. See the [paper API operator guide](ib_paper_trader.md).
+
 Verify the dated contracts, exchange, currency, multipliers and quote units in section 2. Set **Order Ref** to the exact `ticket_id`. Main uses MKT instructions near the next paired close. Record `signal_bar_date` and the actual submission and fill timestamps. Shadow tickets are hypothetical.
 
 ### D1 diagnostic tickets in Paper

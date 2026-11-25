@@ -85,6 +85,34 @@ def write_csv(path, columns, rows):
         writer.writerows(rows)
 
 
+def read_manual_map(path):
+    ids = {}
+    if path is None:
+        return ids
+    with Path(path).open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        columns = set(reader.fieldnames or ())
+        if "ticket_id" not in columns or not columns & {"ib_order_id", "perm_id"}:
+            raise ValueError("Manual map requires ticket_id and ib_order_id or perm_id")
+        for row in reader:
+            ref = (row["ticket_id"] or "").strip()
+            entries = [(name, (row.get(name) or "").strip()) for name in ("ib_order_id", "perm_id")]
+            if not ref or ref.upper().startswith("TEST-") or ref.endswith("-R1") or not any(v for _, v in entries):
+                raise ValueError("Invalid manual order map row")
+            for name, value in entries:
+                if value and ((not re.fullmatch(r"-?[1-9]\d*", value))
+                              or ids.setdefault((name, value), ref) != ref):
+                    raise ValueError("Invalid or conflicting manual order identifier")
+    return ids
+
+
+def manual_ref(ref, order_id, perm_id, manual):
+    matches = {manual.get(("ib_order_id", str(order_id))), manual.get(("perm_id", str(perm_id)))} - {None}
+    if len(matches) > 1 or (matches and ref and ref not in matches):
+        raise ValueError("Manual order map conflicts with broker identity")
+    return ref or next(iter(matches), "")
+
+
 def broker_rows(path, *, on_header=None):
     with Path(path).open(encoding="utf-8-sig", newline="") as stream:
         first = stream.readline()
@@ -205,7 +233,7 @@ def normalize_price(symbol, price, multiplier, close, override="", *, manual=Fal
 
 
 def normalize(kind, path, *, zone=None, lookup=None, as_of="", commission_sign=None, default_currency="",
-              closes=None, trade_zone=None):
+              closes=None, trade_zone=None, manual=None):
     raw = list(broker_rows(path))
     accounts = sorted({value for row in raw for name, value in row.items()
                        if name in ACCOUNT_COLUMNS and value}, key=len, reverse=True)
@@ -215,6 +243,7 @@ def normalize(kind, path, *, zone=None, lookup=None, as_of="", commission_sign=N
         raise ValueError("Use one broker account per input file")
     lookup = lookup or {}
     closes = closes or {}
+    manual = manual or {}
 
     def redact(value):
         for account in accounts:
@@ -225,9 +254,10 @@ def normalize(kind, path, *, zone=None, lookup=None, as_of="", commission_sign=N
     for row in raw:
         ref = field(row, "OrderReference", "Order Ref", "OrderRef")
         order_id = field(row, "IBOrderID", "OrderID", "Brokerage Order ID")
+        ref = manual_ref(ref, order_id, field(row, "PermID"), manual)
         currency = field(row, "CurrencyPrimary", "Currency", "Base Currency", "FunctionalCurrency",
                          default=default_currency).upper()
-        if kind in {"flex", "tws"}:
+        if kind in {"flex", "tws", "ib_api"}:
             detail = field(row, "LevelOfDetail").upper()
             if detail and detail not in {"EXECUTION", "EXECUTIONS"}:
                 continue
@@ -260,7 +290,8 @@ def normalize(kind, path, *, zone=None, lookup=None, as_of="", commission_sign=N
             try:
                 pricing = normalize_price(
                     local_symbol, decimal(field(row, "TradePrice", "Price", "Fill Price")), multiplier,
-                    closes.get((trade_day, local_symbol)), lookup.get(("price_magnifier", local_symbol)),
+                    closes.get((trade_day, local_symbol)),
+                    field(row, "PriceMagnifier") if kind == "ib_api" else lookup.get(("price_magnifier", local_symbol)),
                     manual=ref.startswith("TEST-"),
                 )
             except ValueError as error:
@@ -296,7 +327,7 @@ def normalize(kind, path, *, zone=None, lookup=None, as_of="", commission_sign=N
                           external_flow=sum(decimal(field(row, column, default="0")) for column in flows),
                           currency=currency)
         result = {name: redact(value) if isinstance(value, str) else value for name, value in result.items()}
-        if kind in {"flex", "tws"}:
+        if kind in {"flex", "tws", "ib_api"}:
             result["is_manual_test"] = str(result["order_ref"].startswith("TEST-")).lower()
         results.append(result)
     return results
@@ -304,12 +335,13 @@ def normalize(kind, path, *, zone=None, lookup=None, as_of="", commission_sign=N
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=("flex", "tws", "orders", "positions", "nav"))
+    parser.add_argument("kind", choices=("flex", "tws", "ib_api", "orders", "positions", "nav"))
     parser.add_argument("input", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--source-timezone")
     parser.add_argument("--as-of")
     parser.add_argument("--contract-map", type=Path)
+    parser.add_argument("--manual-map", type=Path)
     parser.add_argument("--marks", type=Path)
     parser.add_argument("--trade-timezone")
     parser.add_argument("--commission-sign", choices=("cash-flow", "cost"))
@@ -331,8 +363,9 @@ def main():
         rows = normalize(args.kind, args.input, zone=ZoneInfo(args.source_timezone) if args.source_timezone else None,
                          lookup=lookup, as_of=args.as_of or "", commission_sign=args.commission_sign,
                          default_currency=args.default_currency, closes=read_closes(args.marks) if args.marks else None,
-                         trade_zone=ZoneInfo(args.trade_timezone) if args.trade_timezone else None)
-        columns = {"flex": FILLS, "tws": FILLS, "orders": ORDERS, "positions": POSITIONS, "nav": NAV}
+                         trade_zone=ZoneInfo(args.trade_timezone) if args.trade_timezone else None,
+                         manual=read_manual_map(args.manual_map))
+        columns = {"flex": FILLS, "tws": FILLS, "ib_api": FILLS, "orders": ORDERS, "positions": POSITIONS, "nav": NAV}
         write_csv(args.output, columns[args.kind], rows)
     except (ValueError, KeyError, OSError) as error:
         parser.exit(2, (str(error) if type(error) is ValueError else "Unable to read mapping inputs or write output") + "\n")

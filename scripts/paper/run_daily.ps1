@@ -38,12 +38,22 @@ function Invoke-BookReconciliation {
     if ($mappingHelp -match '--marks') {
         $fillMap += @('--marks', "$inputDir/marks.csv", '--trade-timezone', $tz)
     }
-    Invoke-PaperPython ibkr_mapping (@('flex', "$inputDir/flex_trades_raw.csv", "$mapped/fills.csv", '--source-timezone', $tz) + $fillMap)
-    Invoke-PaperPython ibkr_mapping (@('orders', "$inputDir/broker_orders_raw.csv", "$mapped/orders.csv", '--source-timezone', $tz))
+    $manualMap = @()
+    if (Test-Path -LiteralPath "$inputDir/manual_order_map.csv") {
+        $manualMap = @('--manual-map', "$inputDir/manual_order_map.csv")
+    }
+    $tradeMode = 'flex'
+    $tradeFile = "$inputDir/flex_trades_raw.csv"
+    if (Test-Path -LiteralPath "$inputDir/ib_api_executions.csv") {
+        $tradeMode = 'ib_api'
+        $tradeFile = "$inputDir/ib_api_executions.csv"
+    }
+    Invoke-PaperPython ibkr_mapping (@($tradeMode, $tradeFile, "$mapped/fills.csv", '--source-timezone', $tz) + $fillMap + $manualMap)
+    Invoke-PaperPython ibkr_mapping (@('orders', "$inputDir/broker_orders_raw.csv", "$mapped/orders.csv", '--source-timezone', $tz) + $manualMap)
     Invoke-PaperPython ibkr_mapping (@('positions', "$inputDir/flex_positions_raw.csv", "$mapped/positions.csv", '--as-of', $RunDate) + $map)
     Invoke-PaperPython ibkr_mapping (@('nav', "$inputDir/flex_nav_raw.csv", "$mapped/nav.csv", '--as-of', $RunDate, '--default-currency', 'USD'))
     if (Test-Path -LiteralPath "$inputDir/tws_trades_raw.csv") {
-        Invoke-PaperPython ibkr_mapping (@('tws', "$inputDir/tws_trades_raw.csv", "$mapped/tws_fills.csv", '--source-timezone', $tz) + $fillMap)
+        Invoke-PaperPython ibkr_mapping (@('tws', "$inputDir/tws_trades_raw.csv", "$mapped/tws_fills.csv", '--source-timezone', $tz) + $fillMap + $manualMap)
     }
     $signals = "$inputDir/signal_log.csv"
     $tickets = "$inputDir/order_ticket.csv"

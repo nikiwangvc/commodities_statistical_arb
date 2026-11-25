@@ -11,9 +11,11 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 if __package__:
-    from .ibkr_mapping import BASE_FILLS, CENT, NAV, ORDERS, POSITIONS, PRICE_AUDIT, decimal, normalize_price, write_csv
+    from .ibkr_mapping import (BASE_FILLS, CENT, NAV, ORDERS, POSITIONS, PRICE_AUDIT,
+                               decimal, manual_ref, normalize_price, read_manual_map, write_csv)
 else:
-    from ibkr_mapping import BASE_FILLS, CENT, NAV, ORDERS, POSITIONS, PRICE_AUDIT, decimal, normalize_price, write_csv
+    from ibkr_mapping import (BASE_FILLS, CENT, NAV, ORDERS, POSITIONS, PRICE_AUDIT,
+                              decimal, manual_ref, normalize_price, read_manual_map, write_csv)
 
 SIGNALS = ("run_date version pair leg_a leg_b contract_a contract_b bar_date z entry_z exit_z stop_z "
            "beta mu sigma halflife johansen_pass halflife_pass action block_reason z_distance_to_entry "
@@ -209,16 +211,21 @@ def run(args):
     orders = defaultdict(list)
     broker_orders = read_csv(args.orders, ORDERS)
     broker_fills = read_csv(args.fills, BASE_FILLS)
+    manual = read_manual_map(getattr(args, "manual_map", None))
     matches_by_order_id = defaultdict(set)
     for row in broker_orders + broker_fills:
+        row["order_ref"] = manual_ref(row["order_ref"], row["order_id"], row.get("perm_id", ""), manual)
         if row["order_id"] and row["order_ref"]:
             matches_by_order_id[row["order_id"]].add(row["order_ref"])
 
     def matched_ref(row):
-        if row["order_ref"]:
-            return row["order_ref"]
-        refs = matches_by_order_id.get(row["order_id"], set())
-        return next(iter(refs)) if len(refs) == 1 else ""
+        ref = row["order_ref"]
+        if not ref:
+            refs = matches_by_order_id.get(row["order_id"], set())
+            ref = next(iter(refs)) if len(refs) == 1 else ""
+        if ref.endswith("-R1") and ref not in tickets and ref[:-3] in tickets:
+            return ref[:-3]
+        return ref
 
     def broker_key(row, fallback=""):
         ref = matched_ref(row)
@@ -533,6 +540,7 @@ def main(argv=None):
                    "start-positions", "context", "replay", "marks", "out"):
         parser.add_argument("--" + option, required=True, type=Path)
     parser.add_argument("--position-dates", type=Path)
+    parser.add_argument("--manual-map", type=Path)
     parser.add_argument("--trade-timezone", required=True)
     parser.add_argument("--version", choices=("main", "shadow"), default="main")
     parser.add_argument("--currency", default="USD")
