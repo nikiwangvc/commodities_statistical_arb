@@ -66,11 +66,11 @@ Run in PowerShell from the repository root.
 ```powershell
 $bars = 'C:/CU/IEOR 4511/pdf14_collection_work/data/dated_contracts/eligible_dated_contract_bars.csv.gz'
 $prices = 'C:/CU/IEOR 4511/pdf14_collection_work/continuous_20261105'
-$control = '../roll-v2-backtest/data/future/backtest/roll_v2_20261112/comparison/corrected_v3/v1_control'
-$v1 = '../waspfish/data/future/backtest/pdf14_cb_csc_zo_20261105/V1'
-conda run -n statarb python scripts/paper/replay_check.py --dated-bars $bars --config src/config/paper/main.json --control-prices-dir $prices --control-dir $control --v1-dir $v1 --out-dir data/paper/replay_final
-conda run -n statarb python -m pytest -q tests/paper/test_daily_signal.py
+$control = 'C:/Users/25408/orca/workspaces/commodities_statistical_arb/roll-v2-backtest/data/future/backtest/roll_v2_20261112/comparison/corrected_v3/v1_control'
+$v1 = 'C:/Users/25408/orca/workspaces/commodities_statistical_arb/waspfish/data/future/backtest/pdf14_cb_csc_zo_20261105/V1'
+C:/Users/25408/miniconda3/envs/statarb/python.exe scripts/paper/replay_check.py --dated-bars $bars --config src/config/paper/main.json --control-prices-dir $prices --control-dir $control --v1-dir $v1 --out-dir data/paper/replay_final
+C:/Users/25408/miniconda3/envs/statarb/python.exe -m pytest -q tests/paper/test_daily_signal.py
 'as_of,local_symbol,qty,avg_cost' | Set-Content -Encoding ascii data/paper/flat_positions.csv
-conda run -n statarb python scripts/paper/daily_signal.py --dated-bars $bars --config src/config/paper/main.json --positions data/paper/flat_positions.csv --pair CBCSC --as-of 2024-12-19 --out-dir data/paper/cli_main
-conda run -n statarb python scripts/paper/daily_signal.py --dated-bars $bars --config src/config/paper/shadow.json --pair CBCSC --as-of 2024-12-19 --out-dir data/paper/cli_shadow
+C:/Users/25408/miniconda3/envs/statarb/python.exe scripts/paper/daily_signal.py --dated-bars $bars --config src/config/paper/main.json --positions data/paper/flat_positions.csv --pair CBCSC --as-of 2024-12-19 --out-dir data/paper/cli_main
+C:/Users/25408/miniconda3/envs/statarb/python.exe scripts/paper/daily_signal.py --dated-bars $bars --config src/config/paper/shadow.json --pair CBCSC --as-of 2024-12-19 --out-dir data/paper/cli_shadow
 ```
