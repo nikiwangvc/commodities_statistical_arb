@@ -104,34 +104,43 @@ New-Item -ItemType Directory -Force -Path $runDir | Out-Null
 'as_of,local_symbol,qty,avg_cost' | Set-Content -Encoding ascii "$runDir/positions_input.csv"
 ```
 
-### (c) Run `daily_signal.py` for `main` and `shadow`
+### (c) Run the three books
 
-Use separate output directories per date and config (`doc/paper/daily_signal_validation.md`):
+Save each traded book's confirmed positions to `data/paper/runs/<date>/<book>/positions_input.csv` using the format above. The main snapshot can also use the legacy run-root path. On 2026-11-25 both snapshots are header-only. On later days, put only D1 fills in its snapshot and only main fills in the main snapshot. Shadow always uses model positions and the CLI rejects `--positions` for it.
 
 ```powershell
-$py = 'C:\Users\25408\miniconda3\envs\statarb\python.exe'
-$bars = 'C:/CU/IEOR 4511/pdf14_collection_work/data/dated_contracts/eligible_dated_contract_bars_through_latest.csv.gz'
-$runDate = '2026-11-25'   # UTC publication date (YYYY-MM-DD)
+$runDate = '2026-11-25'
 $runDir = "data/paper/runs/$runDate"
 
-# Main (traded configuration; --positions is required)
-& $py scripts/paper/daily_signal.py --dated-bars $bars --config src/config/paper/main.json --positions "$runDir/positions_input.csv" --pair CBCSC --as-of $runDate --out-dir "$runDir/main"
+# Use this initialization only after confirming both traded books are flat.
+foreach ($book in 'main', 'diag_d1') {
+    New-Item -ItemType Directory -Force "$runDir/$book" | Out-Null
+    'as_of,local_symbol,qty,avg_cost' | Set-Content -Encoding ascii "$runDir/$book/positions_input.csv"
+}
 
-# Shadow (Johansen-off hypothesis; run WITHOUT --positions)
-& $py scripts/paper/daily_signal.py --dated-bars $bars --config src/config/paper/shadow.json --pair CBCSC --as-of $runDate --out-dir "$runDir/shadow"
+./scripts/paper/run_daily.ps1 -RunDate $runDate
+# With incremental bars and prepared reconciliation inputs
+./scripts/paper/run_daily.ps1 -RunDate $runDate -NewBars 'path/to/daily_bars.csv' -IbkrDir 'path/to/ibkr_inputs'
 ```
 
-- On subsequent days with incremental bar files, append `--new-bars <path_to_daily_bars.csv>` (repeatable) to both commands.
-- Note: if `positions_input.csv` disagrees with `main`'s model-implied holdings, `daily_signal.py` logs a warning, sets `block_reason=positions_mismatch`, and suppresses tickets.
-- Pre-registered `shadow` evaluation window: run dates `2026-11-30` through `2027-02-26` (`doc/paper/audit_and_candidate.md` §4, `doc/paper/daily_signal_validation.md`).
+Pass multiple incremental files as a PowerShell array. Perform the Databento top-up separately as in section 4(a). Read `$runDir/run_summary.md` for the three signals, tickets, holdings and reconciliation status. A `positions_mismatch` block suppresses tickets until confirmed executions and modeled positions agree. Shadow's eligibility follows the original entry publication date, with the window running from 2026-11-30 through 2027-02-26 inclusive.
 
-### (d) Place `main` Tickets Only (Shadow Is Never Traded)
+With `-IbkrDir`, provide separate `main/` and `diag_d1/` inputs under that directory. Each holds the book's raw Flex trades, positions, NAV and broker orders using the names in section 5, plus optional TWS trades and contract map. Include `starting_positions.csv`, `context.json`, `marks.csv`, `replay/` and any flat-day `position_dates.csv` needed by section 6. For a multi-day period, include the corresponding period exports and cumulative `signal_log.csv` and `order_ticket.csv` for each book. Include prior GTC ticket rows when reconciling later fills. Otherwise the runner uses today's generated signals and tickets. Scope execution and position records to the corresponding book and verify that NAV evidence covers the same period. The summary reports each book's deviation count or reconciliation error. D1's order reconciliation benchmarks slippage against the original ticket reference close.
 
-1. Check `$runDir/main/order_ticket.csv`. If rows exist:
-   - Verify contracts, `CME` exchange, `USD` currency, `200`/`20000` multipliers, and quote units (§2).
-   - Submit **only `main`** orders in IBKR Paper with **`Order Ref = ticket_id`** verbatim (`verify in TWS/Client Portal` Order Ref field before transmitting).
-   - Place legs as `MKT` instructions near the **next paired close** (`D+1` close, per `doc/paper/audit_and_candidate.md` §2 and `doc/paper/daily_signal_validation.md`), recording `signal_bar_date` and actual submission/fill timestamps.
-2. **Never trade `shadow` in IBKR Paper** (`trade_in_paper: false`). Trading both in one account would net on the same local symbols and corrupt `positions_input.csv` (`doc/paper/audit_and_candidate.md` §4).
+### (d) Place main tickets in Paper
+
+Verify the dated contracts, exchange, currency, multipliers and quote units in section 2. Set **Order Ref** to the exact `ticket_id`. Main uses MKT instructions near the next paired close. Record `signal_bar_date` and the actual submission and fill timestamps. Shadow tickets are hypothetical.
+
+### D1 diagnostic tickets in Paper
+
+Use `diag_d1/order_ticket.csv`. The first run marks the action as `initial_sync` and the ticket reason as `entry`. It joins the existing shadow target late, using the 2026-11-24 close as the reference. After that, use the daily D1 signal for exits, stops, time exits, rolls and any new entries.
+
+1. Check both dated contracts and quote units in section 2. Place one **LMT GTC** order per ticket in IBKR Paper, using the ticket's side, lot count and `ref_price`. For 2026-11-25, buy 1 CBF7 at 135.0 cents/lb and sell 2 CSCF7 at 1.558 USD/lb.
+2. Set **Order Ref** verbatim to the ticket ID for each leg: `DIAG-20261125-CBCSC-A-CBF7` and `DIAG-20261125-CBCSC-B-CSCF7`. If an order remains unfilled at the close of the first session when both legs trade, cancel it and re-quote its unfilled quantity once at the then-current mid, preserving the reference for that same ticket.
+3. Carry outstanding orders into the next day's `diag_d1/pending_orders.csv` with columns `ticket_id,side,qty,status`. Use positive remaining lots and `BUY` or `SELL`. Until these orders are terminal, the runner suppresses new D1 tickets. Update positions from confirmed fills, including partials, and verify cancellations before submitting replacements.
+4. If main needs CB or CSC, main has priority. Cancel working D1 orders first and confirm their final statuses. Refresh both book snapshots and rerun. Use the D1 flatten tickets and confirm D1 is flat before placing main orders. The runner blocks main tickets while D1 has positions or active orders and suspends D1 strategy tickets while main has priority.
+
+D1 reporting is descriptive and covers fills, slippage versus the reference close, fees, daily P&L and reconciliation deviations. D1's late entry is excluded from the shadow evaluation. See [D1 pre-registration](diagnostic_d1_preregistration.md).
 
 ### (e) No-Signal Days: Archive `signal_log.csv`
 
@@ -142,7 +151,7 @@ Import-Csv "$runDir/main/signal_log.csv"   | Select-Object run_date,version,bar_
 Import-Csv "$runDir/shadow/signal_log.csv" | Select-Object run_date,version,bar_date,z,action,block_reason,z_distance_to_entry,johansen_pass,halflife_pass
 ```
 
-Archive both `$runDir/main/signal_log.csv` and `$runDir/shadow/signal_log.csv` (keeping `block_reason` and `z_distance_to_entry`) and append new daily rows to `data/paper/cumulative/signal_log.csv`.
+Archive both `$runDir/main/signal_log.csv` and `$runDir/shadow/signal_log.csv` (keeping `block_reason` and `z_distance_to_entry`) and append new daily rows to `data/paper/cumulative/signal_log.csv`. Archive the D1 signal and tickets with the D1 reconciliation inputs.
 
 ---
 
@@ -169,8 +178,10 @@ data/paper/
   runs/
     YYYY-MM-DD/
       positions_input.csv
-      main/{signal_log.csv, order_ticket.csv}
+      main/{positions_input.csv, pending_orders.csv, signal_log.csv, order_ticket.csv}
       shadow/{signal_log.csv, order_ticket.csv}
+      diag_d1/{positions_input.csv, pending_orders.csv, signal_log.csv, order_ticket.csv}
+      run_summary.md
       raw_ibkr/
         flex_trades_raw.csv
         flex_positions_raw.csv

@@ -30,7 +30,8 @@ DAY = timedelta(days=1)
 SIGNAL_FIELDS = """run_date version pair leg_a leg_b contract_a contract_b bar_date
 z entry_z exit_z stop_z beta mu sigma halflife johansen_pass halflife_pass action
 block_reason z_distance_to_entry current_qty_a current_qty_b target_qty_a target_qty_b
-config_sha256 data_sha256""".split()
+config_sha256 data_sha256 shadow_entry_bar_date shadow_entry_run_date shadow_entry_fill_date
+shadow_entry_z shadow_evaluation_eligible main_has_priority""".split()
 TICKET_FIELDS = """ticket_id run_date version pair leg local_symbol exchange currency
 multiplier side qty order_type ref_price reason signal_bar_date""".split()
 BAR_FIELDS = """product_root raw_symbol bar_interval_start_utc bar_interval_end_utc
@@ -290,6 +291,8 @@ class PaperReplay:
         self.warmup = cfg["warmup_observations"]
         self.started = False
         self.decision = None
+        self.entry = None
+        self.entry_fill_date = None
         self.positions = {}
         self.pending = []
 
@@ -345,6 +348,8 @@ class PaperReplay:
             self.series[root].update(day, marks)
         paired = all(day in series.fronts for series in self.series.values())
         filled = self._apply_pending(observed, paired)
+        if any(order.reason == "entry" for order in filled):
+            self.entry_fill_date = day
         decision = None
         fronts = {root: series.held for root, series in self.series.items()}
         if paired:
@@ -374,6 +379,9 @@ class PaperReplay:
         elif self.pending and not orders:
             action, block = ("hold" if self.positions else "none"), "awaiting_model_fill"
         last = self.decision
+        if decision and decision.action.startswith("enter_"):
+            self.entry = decision
+            self.entry_fill_date = None
         z = last.z if last else None
         a, b = self.roots
         selected = dict(fronts)
@@ -395,6 +403,22 @@ class PaperReplay:
             "target_qty_a": target[0], "target_qty_b": target[1],
             "config_sha256": config_hash, "data_sha256": data_hash,
         }
+        window = self.cfg.get("shadow_evaluation")
+        if window and not self.cfg["trade_in_paper"] and self.entry:
+            entry_run = self.entry.day + DAY
+            row.update(
+                shadow_entry_bar_date=self.entry.day,
+                shadow_entry_run_date=entry_run,
+                shadow_entry_fill_date=self.entry_fill_date,
+                shadow_entry_z=self.entry.z,
+                shadow_evaluation_eligible=(
+                    date.fromisoformat(window["start_run_date"]) <= entry_run
+                    <= date.fromisoformat(window["end_run_date"])
+                ),
+            )
+        if decision and decision.action in EXITS:
+            self.entry = None
+            self.entry_fill_date = None
         return DayResult(row, orders, dict(self.positions), decision, filled)
 
     def quantities(self, positions):
@@ -408,16 +432,59 @@ class PaperReplay:
             result[order.symbol] = result.get(order.symbol, 0) + order.qty
         return {symbol: qty for symbol, qty in result.items() if qty}
 
+    def suppress(self, result, actual, reason, preserve_target=False):
+        current = self.quantities(actual)
+        result.row.update(action="hold" if actual else "none", block_reason=reason,
+                          current_qty_a=current[0], current_qty_b=current[1])
+        if not preserve_target:
+            result.row.update(target_qty_a=current[0], target_qty_b=current[1])
+        result.orders.clear()
+
     def reconcile(self, result, actual):
         if actual == result.expected:
             return
         LOG.warning("Position mismatch for %s %s: expected %s, actual %s. Tickets suppressed.",
                     self.cfg["name"], self.pair["name"], result.expected, actual)
-        current = self.quantities(actual)
-        result.row.update(action="hold" if actual else "none", block_reason="positions_mismatch",
-                          current_qty_a=current[0], current_qty_b=current[1],
-                          target_qty_a=current[0], target_qty_b=current[1])
-        result.orders.clear()
+        self.suppress(result, actual, "positions_mismatch")
+
+    def reconcile_diagnostic(self, result, actual, main_has_priority=False):
+        run_date = result.row["run_date"]
+        start = date.fromisoformat(self.cfg["start_run_date"])
+        if run_date < start:
+            self.suppress(result, actual, "before_diagnostic_start")
+            return
+        if main_has_priority:
+            self.suppress(result, actual, "main_has_priority")
+            if actual and self.decision:
+                result.row.update(action="flatten_for_main", target_qty_a=0, target_qty_b=0)
+                for root in self.roots:
+                    for symbol, qty in actual.items():
+                        if symbol in self.series[root].last_marks:
+                            result.orders.append(self._order(
+                                root, symbol, -qty, "precedence", self.decision.day,
+                            ))
+            return
+        target = self.positions_after(result.expected, self.pending)
+        if run_date == start and not actual and target and self.decision:
+            result.row.update(action="initial_sync", block_reason="", current_qty_a=0, current_qty_b=0)
+            result.orders = self.entry_orders(target)
+            return
+        self.reconcile(result, actual)
+
+    def entry_orders(self, target):
+        return [
+            self._order(root, symbol, qty, "entry", self.decision.day)
+            for root in self.roots for symbol, qty in target.items()
+            if symbol in self.series[root].last_marks
+        ]
+
+
+def read_signal(path):
+    with path.open(encoding="utf-8-sig", newline="") as source:
+        signals = list(csv.DictReader(source))
+    if len(signals) != 1:
+        raise ValueError(f"Expected one signal row in {path}")
+    return signals[0]
 
 
 def read_positions(path, as_of):
@@ -438,26 +505,53 @@ def read_positions(path, as_of):
     return result
 
 
-def ticket_rows(result, pair):
+def read_pending_orders(path, prefix):
+    with path.open(encoding="utf-8-sig", newline="") as source:
+        reader = csv.DictReader(source)
+        if not {"ticket_id", "side", "qty", "status"} <= set(reader.fieldnames or []):
+            raise ValueError("pending_orders.csv needs ticket_id, side, qty, status")
+        seen = set()
+        active = False
+        for row in reader:
+            ticket = row["ticket_id"].strip()
+            status = row["status"].strip().lower()
+            if (not ticket.startswith(prefix) or ticket in seen or not status
+                    or row["side"].strip().upper() not in {"BUY", "SELL"}
+                    or int(row["qty"]) <= 0):
+                raise ValueError(f"Invalid or duplicate pending order {ticket}")
+            seen.add(ticket)
+            active |= status not in {
+                "filled", "cancelled", "canceled", "apicancelled", "rejected", "expired",
+            }
+        return active
+
+
+def ticket_rows(result, pair, cfg=None):
     row = result.row
+    prefix = (cfg or {}).get("ticket_prefix", "P-")
     for order in result.orders:
         index = pair["assets"].index(order.product)
         leg = ("a", "b")[index]
         identity = f"{row['run_date']}|{row['version']}|{row['pair']}|{leg}|{order.symbol}"
+        if prefix == "P-":
+            ticket_id = prefix + hashlib.sha256(identity.encode()).hexdigest()[:20]
+        else:
+            ticket_id = f"{prefix}{row['run_date']:%Y%m%d}-{row['pair']}-{leg.upper()}-{order.symbol}"
         yield {
-            "ticket_id": "P-" + hashlib.sha256(identity.encode()).hexdigest()[:20],
+            "ticket_id": ticket_id,
             "run_date": row["run_date"], "version": row["version"], "pair": row["pair"],
             "leg": leg, "local_symbol": order.symbol, "exchange": EXCHANGES[order.product],
             "currency": order.currency, "multiplier": pair["multipliers"][index],
             "side": "BUY" if order.qty > 0 else "SELL", "qty": abs(order.qty),
-            "order_type": "MKT", "ref_price": order.ref_price, "reason": order.reason,
+            "order_type": (cfg or {}).get("order_type", "MKT"),
+            "ref_price": order.ref_price, "reason": order.reason,
             "signal_bar_date": order.signal_day,
         }
 
 
-def write_csv(path, fields, rows):
+def write_csv(path, fields, rows, *, lineterminator="\r\n"):
     with path.open("w", encoding="utf-8", newline="") as output:
-        writer = csv.DictWriter(output, fieldnames=fields)
+        writer = csv.DictWriter(output, fieldnames=fields, lineterminator=lineterminator)
         writer.writeheader()
         writer.writerows(rows)
 
@@ -467,22 +561,38 @@ def load_config(path):
     return json.loads(data.decode("utf-8-sig")), hashlib.sha256(data).hexdigest()
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dated-bars", type=Path, required=True)
     parser.add_argument("--new-bars", type=Path, action="append", default=[])
     parser.add_argument("--config", type=Path, required=True)
-    parser.add_argument("--positions", type=Path, help="Required for the traded configuration")
+    parser.add_argument("--positions", type=Path,
+                        help="Required for main and D1 (their own book only). Never accepted for shadow.")
+    parser.add_argument("--pending-orders", type=Path, help="Outstanding orders for this traded book")
+    parser.add_argument("--main-signal", type=Path, help="Today's main signal log for D1 precedence")
+    parser.add_argument("--previous-main-signal", type=Path, help="Prior main log for an entry deferred by D1")
+    parser.add_argument("--diagnostic-positions", type=Path, help="D1 positions to check before main trades")
+    parser.add_argument("--diagnostic-pending-orders", type=Path, help="D1 orders to check before main trades")
     parser.add_argument("--pair", required=True, help="Pair represented by this isolated position snapshot")
     parser.add_argument("--as-of", type=date.fromisoformat, required=True, help="UTC publication date")
     parser.add_argument("--out-dir", type=Path, required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     cfg, config_hash = load_config(args.config)
     pair = next((pair for pair in cfg["pairs"] if pair["name"] == args.pair), None)
     if pair is None:
         parser.error(f"Pair {args.pair} is missing from {args.config}")
     if cfg["trade_in_paper"] and args.positions is None:
         parser.error("--positions is required when trade_in_paper is true")
+    if not cfg["trade_in_paper"] and (args.positions is not None or args.pending_orders is not None):
+        parser.error("Shadow never accepts --positions or --pending-orders")
+    diagnostic = cfg.get("version") == "diag_d1"
+    if diagnostic and cfg.get("precedence") != "main_has_priority_flatten_d1_first":
+        parser.error("D1 requires main_has_priority_flatten_d1_first precedence")
+    if args.main_signal and not diagnostic:
+        parser.error("--main-signal is for D1 only")
+    if (args.diagnostic_positions or args.diagnostic_pending_orders
+            or args.previous_main_signal) and cfg["name"] != "main":
+        parser.error("D1 precedence snapshots are for the main run")
     # Hash the shared config's complete market-data input, including the other configured pair.
     roots = sorted({root for p in cfg["pairs"] for root in p["assets"]})
     data = PublishedBars([args.dated_bars, *args.new_bars], args.as_of, roots,
@@ -494,10 +604,48 @@ def main():
     result = replay.publish(args.as_of, data.by_available.get(args.as_of, []),
                             data.digest(args.as_of), config_hash)
     if args.positions is not None:
-        replay.reconcile(result, read_positions(args.positions, args.as_of))
+        actual = read_positions(args.positions, args.as_of)
+        unknown = actual.keys() - set().union(*(series.last_marks for series in replay.series.values()))
+        if diagnostic and unknown:
+            parser.error(f"D1 positions contain unknown contracts: {', '.join(sorted(unknown))}")
+        pending = args.pending_orders and read_pending_orders(args.pending_orders, cfg.get("ticket_prefix", "P-"))
+        if diagnostic:
+            main_has_priority = False
+            if args.main_signal:
+                signal = read_signal(args.main_signal)
+                if (signal["run_date"] != args.as_of.isoformat()
+                        or signal["version"] != "main" or signal["pair"] != args.pair):
+                    parser.error("--main-signal must contain today's main signal for this pair")
+                main_has_priority = signal.get("main_has_priority") == "True" or any(
+                    int(signal[f"{state}_qty_{leg}"]) for state in ("target", "current") for leg in ("a", "b")
+                )
+                main_has_priority |= signal["block_reason"] == "pending_orders"
+            replay.reconcile_diagnostic(result, actual, main_has_priority)
+        else:
+            target = replay.positions_after(result.expected, replay.pending)
+            result.row["main_has_priority"] = bool(actual or result.expected or target or pending)
+            previous = read_signal(args.previous_main_signal) if args.previous_main_signal else {}
+            if previous and (previous["run_date"] >= args.as_of.isoformat()
+                             or previous["version"] != "main" or previous["pair"] != args.pair):
+                parser.error("--previous-main-signal must contain a prior main signal for this pair")
+            deferred = previous.get("block_reason") == "diagnostic_must_flatten"
+            if deferred and not actual and target and replay.decision:
+                result.row.update(action="enter_long" if result.row["target_qty_a"] > 0 else "enter_short",
+                                  block_reason="", current_qty_a=0, current_qty_b=0)
+                result.orders = replay.entry_orders(target)
+            else:
+                replay.reconcile(result, actual)
+        if pending:
+            replay.suppress(result, actual, "pending_orders", preserve_target=True)
+        diagnostic_open = args.diagnostic_positions and read_positions(args.diagnostic_positions, args.as_of)
+        diagnostic_pending = (args.diagnostic_pending_orders
+                              and read_pending_orders(args.diagnostic_pending_orders, "DIAG-"))
+        if result.orders and (diagnostic_open or diagnostic_pending):
+            replay.suppress(result, actual, "diagnostic_must_flatten", preserve_target=True)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     write_csv(args.out_dir / "signal_log.csv", SIGNAL_FIELDS, [result.row])
-    write_csv(args.out_dir / "order_ticket.csv", TICKET_FIELDS, ticket_rows(result, pair))
+    write_csv(args.out_dir / "order_ticket.csv", TICKET_FIELDS, ticket_rows(result, pair, cfg),
+              lineterminator="\n" if diagnostic else "\r\n")
 
 
 if __name__ == "__main__":

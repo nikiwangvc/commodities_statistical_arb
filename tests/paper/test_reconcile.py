@@ -33,6 +33,7 @@ class ReconcileTests(unittest.TestCase):
         self.nav = rows(FIXTURE / "flex_nav.csv")
         self.position_columns = list(self.positions[0])
         self.out = self.work / "report"
+        self.marks = FIXTURE / "marks.csv"
 
     def execute(self):
         export_sets = (
@@ -44,7 +45,8 @@ class ReconcileTests(unittest.TestCase):
         for name, raw, fields in export_sets:
             path = self.work / f"{name}_raw.csv"
             mapping.write_csv(path, self.position_columns if name == "positions" else raw[0].keys(), raw)
-            normalized = mapping.normalize(name, path, zone=ZONE, default_currency="USD")
+            normalized = mapping.normalize(name, path, zone=ZONE, default_currency="USD",
+                                           closes=mapping.read_closes(self.marks))
             mapping.write_csv(self.work / f"{name}.csv", fields, normalized)
             self.assertNotIn("DU0000000", (self.work / f"{name}.csv").read_text())
         options = {
@@ -52,10 +54,11 @@ class ReconcileTests(unittest.TestCase):
             "fills": self.work / "flex.csv", "orders": self.work / "orders.csv",
             "positions": self.work / "positions.csv", "nav": self.work / "nav.csv",
             "start-positions": FIXTURE / "starting_positions.csv", "context": FIXTURE / "context.json",
-            "replay": FIXTURE / "replay", "marks": FIXTURE / "marks.csv", "out": self.out,
+            "replay": FIXTURE / "replay", "marks": self.marks, "out": self.out,
             "position-dates": FIXTURE / "position_dates.csv", "trade-timezone": "America/New_York",
         }
-        recon.main([part for option, value in options.items() for part in ("--" + option, str(value))])
+        self.recon_args = [part for option, value in options.items() for part in ("--" + option, str(value))]
+        recon.main(self.recon_args)
         self.deviations = rows(self.out / "step_deviations.csv")
         self.pnl = {row["date"]: row for row in rows(self.out / "daily_pnl_diff.csv")}
         self.diff = {(row["date"], row["local_symbol"]): row for row in rows(self.out / "daily_position_diff.csv")}
@@ -96,8 +99,9 @@ class ReconcileTests(unittest.TestCase):
             self.assertLessEqual(abs(Decimal(row["equity_diff"])), recon.CENT)
         for row in self.diff.values():
             self.assertEqual(Decimal(row["strategy_minus_replay"]), 0)
-        flex = mapping.normalize("flex", FIXTURE / "flex_trades.csv", zone=ZONE)
-        tws = mapping.normalize("tws", FIXTURE / "tws_trades.csv", zone=ZONE)
+        closes = mapping.read_closes(FIXTURE / "marks.csv")
+        flex = mapping.normalize("flex", FIXTURE / "flex_trades.csv", zone=ZONE, closes=closes)
+        tws = mapping.normalize("tws", FIXTURE / "tws_trades.csv", zone=ZONE, closes=closes)
         self.assertEqual(flex, tws)
         self.assertEqual({row["local_symbol"][:-2]: float(row["multiplier"]) for row in flex},
                          {product: MULT[product] for product in ("CB", "CSC")})
@@ -107,7 +111,29 @@ class ReconcileTests(unittest.TestCase):
         self.execute()
         comparison = subprocess.run([sys.executable, str(ROOT / "scripts/compare_replication_outputs.py"),
                                      str(prior_output), str(self.out)], capture_output=True, text=True, check=True)
-        self.assertIn("6 files: ALL_EQUIVALENT", comparison.stdout)
+        self.assertIn("7 files: ALL_EQUIVALENT", comparison.stdout)
+
+    def test_mixed_cb_prices_match_replay(self):
+        self.fills[0]["Multiplier"] = "20000"
+        self.fills[2].update(TradePrice="2.661", Multiplier="20000")
+        self.execute()
+        self.assertEqual(self.deviations, [])
+        self.assertEqual(Decimal(self.pnl[LAST]["strategy_equity"]), Decimal("9739954"))
+        audit = {row["exec_id"]: row for row in rows(self.out / "fill_price_audit.csv")}
+        self.assertEqual(audit["E1"]["price_basis"], "strategy_quote_full_multiplier")
+        self.assertEqual(audit["E3"]["price_basis"], "unmagnified_quote")
+        self.assertEqual(Decimal(audit["E3"]["ibkr_notional"]), Decimal("53220"))
+
+    def test_reconciliation_rejects_incorrect_notional(self):
+        self.execute()
+        path = self.work / "flex.csv"
+        fills = rows(path)
+        fills[0]["ibkr_notional"] = str(Decimal(fills[0]["ibkr_notional"]) + Decimal("0.02"))
+        mapping.write_csv(path, mapping.FILLS, fills)
+        result = subprocess.run([sys.executable, str(ROOT / "scripts/paper/reconcile_ibkr.py"), *self.recon_args],
+                                text=True, capture_output=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Normalized price basis or notional disagrees", result.stderr)
 
     def test_partial_fill(self):
         order = self.fills[-2]
@@ -174,6 +200,86 @@ class ReconcileTests(unittest.TestCase):
         self.assertEqual(self.order_summary["TEST-BUY"]["scope"], "manual")
         self.assertEqual(Decimal(self.pnl[LAST]["manual_pnl"]), -9)
         self.assertLessEqual(abs(Decimal(self.pnl[LAST]["equity_diff"])), recon.CENT)
+
+    def test_mes_manual_test_round_trip_keeps_native_units(self):
+        base = dict(self.fills[-2], Symbol="MESH5", Expiry="202503", Multiplier="5")
+        self.fills.extend([
+            dict(base, ExecID="MES-1", OrderID="901", OrderReference="TEST-MES-BUY", Quantity="1",
+                 TradePrice="6050.25", IBCommission="-2", **{"Buy/Sell": "BUY"}),
+            dict(base, ExecID="MES-2", OrderID="902", OrderReference="TEST-MES-SELL", Quantity="-1",
+                 TradePrice="6049.25", IBCommission="-2", **{"Buy/Sell": "SELL"}),
+        ])
+        self.marks = self.work / "marks.csv"
+        self.marks.write_text((FIXTURE / "marks.csv").read_text() + f"{LAST},MESH5,6051,5\n")
+        self.change_nav(LAST, -9)
+        self.execute()
+        self.assertEqual(self.deviations, [])
+        self.assertEqual(Decimal(self.pnl[LAST]["manual_pnl"]), -9)
+        audit = {row["exec_id"]: row for row in rows(self.out / "fill_price_audit.csv")}
+        self.assertEqual(audit["MES-1"]["price_basis"], "manual_native")
+        self.assertEqual(Decimal(audit["MES-1"]["price"]), Decimal("6050.25"))
+
+
+class PriceUnitTests(unittest.TestCase):
+    def test_export_bases_and_notionals(self):
+        fills = mapping.normalize("flex", FIXTURE / "price_units.csv",
+                                  closes=mapping.read_closes(FIXTURE / "price_units_marks.csv"))
+        expected = [
+            ("135", 200, "strategy_quote_full_multiplier", "27000"),
+            ("135", 200, "unmagnified_quote", "27000"),
+            ("135", 200, "strategy_quote", "27000"),
+            ("1.558", 20000, "strategy_quote", "31160"),
+            ("325", 50, "unmagnified_quote", "16250"),
+            ("6050.25", 5, "manual_native", "30251.25"),
+        ]
+        self.assertEqual(len(fills), len(expected))
+        for fill, (price, point_value, basis, notional) in zip(fills, expected):
+            self.assertEqual((fill["price"], fill["multiplier"], fill["price_basis"]),
+                             (Decimal(price), point_value, basis))
+            self.assertEqual(fill["notional"], Decimal(notional))
+            self.assertEqual(fill["ibkr_notional"], fill["notional"])
+        self.assertEqual(fills[-1]["is_manual_test"], "true")
+
+    def test_refuse_ambiguous_and_inconsistent_inputs(self):
+        with self.assertRaisesRegex(ValueError, "CB1 .*same-date reference close"):
+            mapping.normalize("flex", FIXTURE / "price_units.csv")
+        with self.assertRaisesRegex(ValueError, "Ambiguous or inconsistent"):
+            mapping.normalize_price("CBF7", Decimal("13.5"), Decimal("20000"), Decimal("135"))
+        with self.assertRaisesRegex(ValueError, "Ambiguous or inconsistent"):
+            mapping.normalize_price("CBF7", Decimal("1.35"), Decimal("200"), Decimal("135"))
+        with self.assertRaisesRegex(ValueError, "Ambiguous or inconsistent"):
+            mapping.normalize_price("CBF7", Decimal("135"), Decimal("400"), Decimal("135"), "2")
+        with self.assertRaisesRegex(ValueError, "notional"):
+            mapping.normalize_price("CSCF7", Decimal("1.558"), Decimal("200"), None)
+
+    def test_contract_map_override_and_export_inspector(self):
+        with TemporaryDirectory() as temp:
+            contract_map = Path(temp) / "contract_map.csv"
+            contract_map.write_text("local_symbol,price_magnifier\nCBF7,10\n")
+            source = Path(temp) / "export.csv"
+            sample = rows(FIXTURE / "price_units.csv")[0]
+            sample.update(TradePrice="13.5", Multiplier="2000")
+            mapping.write_csv(source, sample.keys(), [sample])
+            output = Path(temp) / "normalized.csv"
+            subprocess.run([sys.executable, str(ROOT / "scripts/paper/ibkr_mapping.py"), "flex",
+                            str(source), str(output), "--contract-map", str(contract_map),
+                            "--marks", str(FIXTURE / "price_units_marks.csv")], check=True)
+            self.assertEqual(Decimal(rows(output)[0]["price"]), Decimal("135"))
+            source.write_text("Account,Header,AccountId\nAccount,Data,U1234567\n"
+                              "Trades,Header,Symbol,TradePrice\nTrades,Data,MES,6050.25\n")
+            sectioned = subprocess.run([sys.executable, str(ROOT / "scripts/paper/inspect_ibkr_export.py"), str(source)],
+                                       check=True, text=True, capture_output=True)
+            self.assertIn("Data rows: 2", sectioned.stdout)
+            self.assertIn("index points (1 rows)", sectioned.stdout)
+            self.assertNotIn("U1234567", sectioned.stdout)
+        result = subprocess.run([sys.executable, str(ROOT / "scripts/paper/inspect_ibkr_export.py"),
+                                 str(FIXTURE / "price_units.csv"), "--marks", str(FIXTURE / "price_units_marks.csv")],
+                                check=True, text=True, capture_output=True)
+        self.assertIn("Data rows: 6", result.stdout)
+        self.assertIn("index points (1 rows)", result.stdout)
+        self.assertIn("cents/lb (2 rows)", result.stdout)
+        self.assertIn("USD/lb (2 rows)", result.stdout)
+        self.assertNotIn("DU0000000", result.stdout)
 
 
 if __name__ == "__main__":

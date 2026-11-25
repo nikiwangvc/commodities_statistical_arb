@@ -8,11 +8,16 @@ from pathlib import Path
 import re
 from zoneinfo import ZoneInfo
 
-FILLS = "exec_id order_id order_ref trade_datetime_utc local_symbol expiry multiplier side qty price commission currency is_manual_test".split()
+BASE_FILLS = "exec_id order_id order_ref trade_datetime_utc local_symbol expiry multiplier side qty price commission currency is_manual_test".split()
+PRICE_AUDIT = "price_basis ibkr_price ibkr_multiplier price_magnifier ibkr_notional notional".split()
+FILLS = BASE_FILLS + PRICE_AUDIT
 ORDERS = "order_id order_ref status why_held error_text submitted_datetime_utc".split()
 POSITIONS = "as_of local_symbol qty avg_cost".split()
 NAV = "date equity external_flow currency".split()
 ACCOUNT_ID = re.compile(r"\b(?:DU|U|F|I)\d{5,}\b", re.I)
+ACCOUNT_COLUMNS = {"account", "accountid", "accountnumber", "clientaccountid", "acctnumber", "accountalias", "acctid"}
+QUOTE_UNITS = {"CB": (200, 100), "ZO": (50, 100), "CSC": (20000, 1)}
+CENT = Decimal("0.01")
 
 
 def key(value):
@@ -80,11 +85,12 @@ def write_csv(path, columns, rows):
         writer.writerows(rows)
 
 
-def broker_rows(path):
+def broker_rows(path, *, on_header=None):
     with Path(path).open(encoding="utf-8-sig", newline="") as stream:
         first = stream.readline()
         stream.seek(0)
         header = None
+        sections = {}
         delimiter = max((",", "\t", ";"), key=first.count)
         for values in csv.reader(stream, delimiter=delimiter):
             if not values or not any(values):
@@ -92,14 +98,29 @@ def broker_rows(path):
             marker = values[0].strip().upper()
             if marker in {"BOS", "EOS", "BOF", "EOF"}:
                 header = None
+                sections.clear()
                 continue
+            section_marker = values[1].strip().upper() if len(values) > 1 else ""
+            if section_marker in {"HEADER", "HDR"} and marker not in {"HEADER", "HDR", "DATA", "ROW"}:
+                sections[marker] = [key(value) for value in values[2:]]
+                if on_header:
+                    on_header(values[2:])
+                continue
+            if marker in sections:
+                if section_marker not in {"DATA", "ROW"}:
+                    continue
+                header, values = sections[marker], values[2:]
             if marker in {"HEADER", "HDR"}:
                 header = [key(value) for value in values[1:]]
+                if on_header:
+                    on_header(values[1:])
                 continue
             if marker in {"DATA", "ROW"}:
                 values = values[1:]
             if header is None:
                 header = [key(value) for value in values]
+                if on_header:
+                    on_header(values)
                 continue
             if len(header) != len(values):
                 raise ValueError("Broker row has a different column count than its header")
@@ -120,16 +141,80 @@ def contract(row, lookup):
     raise ValueError("Dated local symbol unavailable; supply a contract map")
 
 
-def normalize(kind, path, *, zone=None, lookup=None, as_of="", commission_sign=None, default_currency=""):
+def read_closes(path):
+    closes = {}
+    with Path(path).open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        if not {"date", "local_symbol", "close"} <= set(reader.fieldnames or ()):
+            raise ValueError("Marks require date, local_symbol and close columns")
+        for row in reader:
+            identity = row["date"], row["local_symbol"]
+            close = decimal(row["close"])
+            if closes.setdefault(identity, close) != close:
+                raise ValueError("Conflicting reference closes for a dated contract")
+    return closes
+
+
+def normalize_price(symbol, price, multiplier, close, override="", *, manual=False):
+    match = re.fullmatch(r"(CB|CSC|ZO)[FGHJKMNQUVXZ]\d{1,4}", symbol.upper())
+    point_value, magnifier = QUOTE_UNITS[match[1]] if match else (multiplier, 1)
+    divisor = Decimal(1)
+    normalized_price = price
+    basis = "native"
+    if not match:
+        basis = "manual_native" if manual else "native"
+    else:
+        magnifier = decimal(override) if override else Decimal(magnifier)
+        if magnifier < 1:
+            raise ValueError("price_magnifier must be at least 1")
+        if price <= 0:
+            raise ValueError("TradePrice must be positive for CB, CSC and ZO")
+        if magnifier == 1:
+            basis = "strategy_quote"
+            if multiplier != point_value:
+                raise ValueError("Multiplier is inconsistent with the strategy point value and notional")
+            if close and close > 0 and not close / 2 <= price <= close * 2:
+                raise ValueError("TradePrice magnitude is inconsistent with the reference close")
+        else:
+            if multiplier not in (point_value, point_value * magnifier):
+                raise ValueError("Multiplier matches neither strategy point value nor magnified contract size")
+            if close is None or close <= 0:
+                raise ValueError("Ambiguous TradePrice basis; supply a positive same-date reference close via --marks")
+            # Both a twofold price move and an overlapping range need explicit review.
+            candidates = [scale for scale in (Decimal(1), magnifier)
+                          if close / 2 <= price * scale <= close * 2
+                          and (scale == 1 or multiplier == point_value * magnifier)]
+            if len(candidates) != 1:
+                raise ValueError("Ambiguous or inconsistent TradePrice basis versus reference close and multiplier")
+            scale = candidates[0]
+            if scale != 1:
+                basis = "unmagnified_quote"
+            elif multiplier != point_value:
+                basis = "strategy_quote_full_multiplier"
+                divisor = magnifier
+            else:
+                basis = "strategy_quote"
+            normalized_price = price * scale
+    notional = normalized_price * point_value
+    ibkr_notional = price * multiplier / divisor
+    if abs(ibkr_notional - notional) > CENT:
+        raise ValueError("IBKR-implied notional differs from strategy notional by more than $0.01")
+    return dict(price=normalized_price, multiplier=point_value, price_basis=basis,
+                ibkr_price=price, ibkr_multiplier=multiplier, price_magnifier=magnifier,
+                ibkr_notional=ibkr_notional, notional=notional)
+
+
+def normalize(kind, path, *, zone=None, lookup=None, as_of="", commission_sign=None, default_currency="",
+              closes=None, trade_zone=None):
     raw = list(broker_rows(path))
-    account_columns = {"account", "accountid", "accountnumber", "clientaccountid", "acctnumber", "accountalias", "acctid"}
     accounts = sorted({value for row in raw for name, value in row.items()
-                       if name in account_columns and value}, key=len, reverse=True)
+                       if name in ACCOUNT_COLUMNS and value}, key=len, reverse=True)
     identifiers = {field(row, "Account", "Account ID", "Account Number", "ClientAccountID", "AcctNumber", "AcctId")
                    for row in raw} - {""}
     if len(identifiers) > 1:
         raise ValueError("Use one broker account per input file")
     lookup = lookup or {}
+    closes = closes or {}
 
     def redact(value):
         for account in accounts:
@@ -170,12 +255,21 @@ def normalize(kind, path, *, zone=None, lookup=None, as_of="", commission_sign=N
                 raise ValueError("Execution quantity and multiplier must be positive")
             sign = commission_sign or ("cash-flow" if kind == "flex" else "cost")
             cost = decimal(commission) * (-1 if sign == "cash-flow" else 1) if commission else ""
+            timestamp_utc = utc(timestamp, zone)
+            trade_day = datetime.fromisoformat(timestamp_utc).astimezone(trade_zone or zone or timezone.utc).date().isoformat()
+            try:
+                pricing = normalize_price(
+                    local_symbol, decimal(field(row, "TradePrice", "Price", "Fill Price")), multiplier,
+                    closes.get((trade_day, local_symbol)), lookup.get(("price_magnifier", local_symbol)),
+                    manual=ref.startswith("TEST-"),
+                )
+            except ValueError as error:
+                raise ValueError(f"{redact(exec_id)} ({redact(local_symbol)}, {trade_day}): {error}") from None
             result = dict(exec_id=exec_id, order_id=order_id, order_ref=ref,
-                          trade_datetime_utc=utc(timestamp, zone), local_symbol=local_symbol,
+                          trade_datetime_utc=timestamp_utc, local_symbol=local_symbol,
                           expiry=field(row, "Expiry", "Expiration", "LastTradingDay"),
-                          multiplier=multiplier, side=signed_side(field(row, "Buy/Sell", "Action", "Side")),
-                          qty=qty, price=decimal(field(row, "TradePrice", "Price", "Fill Price")),
-                          commission=cost, currency=currency)
+                          side=signed_side(field(row, "Buy/Sell", "Action", "Side")),
+                          qty=qty, commission=cost, currency=currency, **pricing)
         elif kind == "orders":
             submitted = field(row, "OrderPlacementTime", "OrderTime", "Submitted DateTime")
             result = dict(order_id=order_id, order_ref=ref, status=field(row, "Status", "OrderStatus"),
@@ -216,6 +310,8 @@ def main():
     parser.add_argument("--source-timezone")
     parser.add_argument("--as-of")
     parser.add_argument("--contract-map", type=Path)
+    parser.add_argument("--marks", type=Path)
+    parser.add_argument("--trade-timezone")
     parser.add_argument("--commission-sign", choices=("cash-flow", "cost"))
     parser.add_argument("--default-currency", default="")
     args = parser.parse_args()
@@ -230,9 +326,12 @@ def main():
                         lookup[(row["symbol"], row["expiry"])] = row["local_symbol"]
                     if row.get("multiplier"):
                         lookup[("multiplier", row["local_symbol"])] = row["multiplier"]
+                    if row.get("price_magnifier"):
+                        lookup[("price_magnifier", row["local_symbol"])] = row["price_magnifier"]
         rows = normalize(args.kind, args.input, zone=ZoneInfo(args.source_timezone) if args.source_timezone else None,
                          lookup=lookup, as_of=args.as_of or "", commission_sign=args.commission_sign,
-                         default_currency=args.default_currency)
+                         default_currency=args.default_currency, closes=read_closes(args.marks) if args.marks else None,
+                         trade_zone=ZoneInfo(args.trade_timezone) if args.trade_timezone else None)
         columns = {"flex": FILLS, "tws": FILLS, "orders": ORDERS, "positions": POSITIONS, "nav": NAV}
         write_csv(args.output, columns[args.kind], rows)
     except (ValueError, KeyError, OSError) as error:
