@@ -12,3 +12,9 @@ Exercise the full IBKR Paper path (strategy signal -> ticket -> IBKR order -> IB
 - Afterwards: follow the shadow rules daily (exit / stop / time exit / roll / new entries) and trade them in Paper.
 - Precedence: main has priority. If main ever needs CB or CSC, D1 is flattened first and its tickets are suspended, so that the two books never net in one account.
 - Evaluation: descriptive only (fills, slippage vs reference close, fees, daily P&L, reconciliation deviations). No performance claim. The pre-registered shadow window (2026-11-30..2027-02-26, untraded) is unchanged; D1's late entry is excluded from that shadow evaluation.
+
+## Amendment 1 (registered 2026-11-25, after the CME dairy close, before the next session)
+Observed so far: CSCF7 SELL 2 filled (1 @ 1.583 at 13:38:23, 1 @ 1.582 at 13:40:00, commission 2.96 each). CBF7 BUY 1 LMT 135.000 GTC is unfilled; it rested only about 20 minutes before the session close (last pre-close quote bid 134.750 / ask 137.200). D1 is therefore short 2 CSCF7 without the CB leg.
+- The one permitted requote is executed after the close: CBF7 BUY 1 LMT 135.975 (the mid of the last pre-close quote; CB tick 0.025), GTC. It is logged as executed a few minutes after the close, using the pre-close quote.
+- New rule: if the requoted CB order is still unfilled at the close of the next session in which both legs trade, cancel the CB order and buy back 2 CSCF7 at that session's mid, returning D1 to flat. Record the episode as 'spread position not established due to CB liquidity'. No further requotes.
+- This amendment is registered before observing any later session. It does not change the signal rules.
