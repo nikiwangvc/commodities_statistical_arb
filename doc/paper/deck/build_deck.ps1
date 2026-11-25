@@ -180,16 +180,17 @@ $rows=@(
 Footer $s 'Source: doc/paper/audit_and_candidate.md section 2 (check matrix) and section 3 (change list, items #1{--}#8). Live path = src/runners/future, src/strategies/live/future, src/brokers/ib.'
 
 # ---------------------------------------------------------------- 5 Validation
-$s=NewSlide 'All checks below are offline: historical replay and synthetic IBKR exports. No live IBKR fills were used.' 'Validation before the first order' 5
+$s=NewSlide 'Offline checks use historical replay and synthetic IBKR exports; the last data row is the live 2026-11-25 top-up. No live IBKR fills were used.' 'Validation before the first order' 5
 $rows=@(
- @('Check','Result (verbatim from the validation docs)'),
+ @('Check','Result'),
  @('Daily signal replay','1,188/1,188 paired strategy actions matched (CBCSC 592/592, CSCZO 596/596), including all 6 actionable signal dates and directions. z and beta 1,188/1,188 within 1e-9 relative on archived control levels.'),
  @('Ticket keys vs roll-v2','11/18 causal ticket keys matched; the 7 differences come from 4 documented execution-close roll dates. Strict replay exits 1 by design.'),
  @('Reconciliation','6/6 fixture cases pass: exact match, partial fill, rejected orders, one-leg fill, $330 price slippage, TEST- round trip ({-}$9 broker equity, $0 strategy equity). $9,739,954 three-way equity match within $0.01.'),
- @('Top-up seam','Holdout restored 359 rows (CB 133, CSC 173, ZO 53) to the 86,060-row archive; eligible bars unchanged and all 6 continuous series byte-identical. Live top-up overlap check: [TBD].'),
+ @('Top-up seam','Holdout restored 359 rows (CB 133, CSC 173, ZO 53) to the 86,060-row archive; eligible bars unchanged and all 6 continuous series byte-identical.'),
+ @('Live top-up (2026-11-25)','Databento 2026-04-10 to 2026-11-24 (end-exclusive 2026-11-25). 2026-04-10 overlap rows all matched (CB 13, CSC 12, ZO 3). Appended CB 1686, CSC 1932, ZO 459; 90,137 combined eligible rows. Continuous series rebuilt with 200-bar warm-up. Quoted cost {~}$0.05 for 6 requests; actual charge unverified.'),
  @('Tests','16 passed (8 daily signal + 2 top-up + 6 reconciliation).')
 )
-[void](Table $s $rows @(170,702) 44 126 340 12.5)
+[void](Table $s $rows @(170,702) 44 122 350 11.5)
 Footer $s 'Sources: doc/paper/daily_signal_validation.md, reconciliation_validation.md, databento_topup.md, deliverables_20261125.md section 2. Command: python -m pytest -v tests/paper.'
 
 # ---------------------------------------------------------------- 6 Live status
@@ -222,16 +223,16 @@ Footer $s ('Source: doc/paper/ibkr_runbook.md sections 1{--}3 and 6. '+$D1)
 $s=NewSlide 'CB is thin. Quoted spreads and volume are far from the backtest cost assumption.' 'Execution reality' 8
 $rows=@(
  @('Item','Observed / assumed','In USD per CB contract'),
- @('CB quoted bid / ask','134.75 / 137.20 cents/lb (2.45 cents wide)','{~}$490 (2.45 {x} $200)'),
- @('CB volume, 2026-11-24','25 contracts','{--}'),
+ @('CB Jan''27 (CBF7) indicative after-hours quote','Bid 134.750 / ask 137.200 cents/lb (2.45 cents wide)','{~}$490 (2.45 {x} $200)'),
+ @('CBF7 Databento, 2026-11-24','Close 135.0; volume 25 contracts','{--}'),
  @('Backtest commission','$2 per contract per side; slippage not charged','$2 per side'),
  @('Pre-registered shadow slippage','1 tick per side (CB 0.025)','$5 per side')
 )
 [void](Table $s $rows @(250,380,242) 44 126 200 14)
 [void](Txt $s 'What this means' 44 344 872 22 16 $navy $true)
-[void](Txt $s ('One CB spread width is about 245 times the $2 per side assumed in the backtest. 25 contracts traded is below the evaluation-window median of 38.5. ' +
+[void](Txt $s ('One CB spread width (indicative after-hours quote) is about 245 times the $2 per side assumed in the backtest. 25 contracts traded is below the evaluation-window median of 38.5. ' +
  'Paper fills in a thin market may be optimistic, so the forward test reports fills against the reference close, the quoted spread and the actual commission.') 44 370 872 72 14 $ink $false)
-Footer $s 'Sources: quote time and source [TBD]; volume from Databento bars; doc/paper/audit_and_candidate.md section 1 (median 38.5) and section 2 (A07 costs); roll_v2_results.md ($2/contract/side).'
+Footer $s 'Quote: CB Jan''27 @CME, IBKR TWS Paper order-entry screen, about 15:30 ET 2026-11-25, after the CME dairy session close (indicative after-hours quote). Close and volume: Databento bars; doc/paper/audit_and_candidate.md section 1 (median 38.5) and section 2 (A07 costs); roll_v2_results.md ($2/contract/side).'
 
 # ---------------------------------------------------------------- 9 Next two weeks
 $s=NewSlide 'Plan to 2026-12-11. No performance claims at the interim read.' 'Next two weeks' 9

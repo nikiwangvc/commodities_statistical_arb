@@ -33,8 +33,6 @@ still contains `[TBD]` (shown bold red in the deck).
 ## Placeholders to fill
 
 - Slide 1: first IBKR Paper orders, fills and reconciliation date.
-- Slide 5: live top-up overlap check (manifest April 10 overlap rows; archive expects CB 13, CSC 12, ZO 3).
 - Slide 6: D1 orders and fills for run 2026-11-25; three further run-date rows (run date, z, main action, shadow state, D1 tickets/orders/fills).
 - Slide 7: observed paper mode, CB spec (multiplier 20000, cents display, price magnifier), CSC spec, TEST round trip, first reconciliation result.
-- Slide 8: time and source of the CB 134.75/137.20 quote.
 - Slide 9: PDF report date.
