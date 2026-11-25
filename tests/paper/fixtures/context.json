@@ -1,0 +1,10 @@
+{
+  "evaluation_start": "2024-12-19",
+  "evaluation_end": "2025-01-28",
+  "warmup_start": "2023-02-01",
+  "warmup_bars": 199,
+  "starting_snapshot_sha256": "8044e158025a6b88d0b10e9795b7e20a0a308905172aadb845d6b3e423449f33",
+  "initial_equity": "10000000",
+  "data_sha256": "20eba5ba895908ad3684e4d19db99fd58976d9a5ed94ec2e1b628def7eb99eea",
+  "config_sha256": "335bc44d5c9a5401d41f347562a959164decc49465490935415bc43b4e25f719"
+}
