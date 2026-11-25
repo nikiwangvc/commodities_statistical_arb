@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from scripts.paper.daily_signal import (
-    BAR_FIELDS, Mark, PaperReplay, PublishedBars, load_config, read_positions, ticket_rows,
+    BAR_FIELDS, Mark, PaperReplay, PublishedBars, load_config, main, read_positions, ticket_rows,
 )
 
 DAY = timedelta(days=1)
@@ -139,3 +139,72 @@ def test_future_rows_do_not_change_published_prefix(paper, tmp_path):
     assert short.digest(cutoff) == extended.digest(cutoff)
     assert short.by_available == extended.by_available
     assert set(extended.by_available) == {cutoff}
+
+
+def test_shadow_excludes_pre_window_entry_through_exit(paper):
+    paper.cfg.update(trade_in_paper=False, shadow_evaluation={
+        "start_run_date": (START + 3 * DAY).isoformat(),
+        "end_run_date": (START + 10 * DAY).isoformat(),
+    })
+    result = enter(paper)
+    assert result.row["shadow_entry_bar_date"] == START + DAY
+    assert result.row["shadow_entry_run_date"] == START + 2 * DAY
+    assert result.row["shadow_evaluation_eligible"] is False
+    result = publish(paper, START + 2 * DAY, 201)
+    assert result.row["action"] == "exit"
+    assert result.row["shadow_entry_fill_date"] == START + 2 * DAY
+    assert result.row["shadow_evaluation_eligible"] is False
+
+
+def test_shadow_rejects_positions(tmp_path):
+    with pytest.raises(SystemExit) as error:
+        main(["--dated-bars", "unused", "--config", "src/config/paper/shadow.json",
+              "--pair", "CBCSC", "--as-of", "2026-11-25", "--out-dir", str(tmp_path),
+              "--positions", "unused"])
+    assert error.value.code == 2
+
+
+def test_diagnostic_precedence_flattens_actual_lots(paper):
+    paper.cfg["start_run_date"] = START.isoformat()
+    enter(paper)
+    result = publish(paper, START + 2 * DAY, 230)
+    paper.reconcile_diagnostic(result, {"CBG5": -1}, main_has_priority=True)
+    assert result.row["action"] == "flatten_for_main"
+    assert result.row["target_qty_a"] == result.row["target_qty_b"] == 0
+    assert [(o.symbol, o.qty, o.reason) for o in result.orders] == [("CBG5", 1, "precedence")]
+
+
+@pytest.fixture
+def diagnostic_cli(tmp_path):
+    bars = Path("C:/CU/IEOR 4511/pdf14_collection_work/data/dated_contracts/"
+                "eligible_dated_contract_bars_through_latest.csv.gz")
+    if not bars.is_file():
+        pytest.skip("Local Databento archive required for the Day 1 reproduction")
+    positions = tmp_path / "positions_input.csv"
+    positions.write_text("as_of,local_symbol,qty,avg_cost\n")
+    return ["--dated-bars", str(bars), "--config", "src/config/paper/diag_d1.json",
+            "--pair", "CBCSC", "--out-dir", str(tmp_path), "--positions", str(positions)]
+
+
+def test_diagnostic_initial_sync_reproduces_day_one_ticket_bytes(diagnostic_cli, tmp_path):
+    main([*diagnostic_cli, "--as-of", "2026-11-25"])
+    expected = (
+        b"ticket_id,run_date,version,pair,leg,local_symbol,exchange,currency,multiplier,"
+        b"side,qty,order_type,ref_price,reason,signal_bar_date\n"
+        b"DIAG-20261125-CBCSC-A-CBF7,2026-11-25,diag_d1,CBCSC,a,CBF7,CME,USD,200,BUY,1,LMT,135.0,entry,2026-11-24\n"
+        b"DIAG-20261125-CBCSC-B-CSCF7,2026-11-25,diag_d1,CBCSC,b,CSCF7,CME,USD,20000,SELL,2,LMT,1.558,entry,2026-11-24\n"
+    )
+    assert (tmp_path / "order_ticket.csv").read_bytes() == expected
+    with (tmp_path / "signal_log.csv").open() as source:
+        assert next(csv.DictReader(source))["action"] == "initial_sync"
+
+
+def test_diagnostic_gtc_suppresses_new_tickets(diagnostic_cli, tmp_path):
+    pending = tmp_path / "pending_orders.csv"
+    pending.write_text("ticket_id,side,qty,status\nDIAG-20261125-CBCSC-A-CBF7,BUY,1,Submitted\n")
+    for date_string in ("2026-11-25", "2026-11-26"):
+        main([*diagnostic_cli, "--as-of", date_string, "--pending-orders", str(pending)])
+        with (tmp_path / "order_ticket.csv").open() as source:
+            assert list(csv.DictReader(source)) == []
+        with (tmp_path / "signal_log.csv").open() as source:
+            assert next(csv.DictReader(source))["block_reason"] == "pending_orders"

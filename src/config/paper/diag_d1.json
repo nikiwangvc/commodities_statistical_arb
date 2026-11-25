@@ -1,0 +1,58 @@
+{
+    "name":  "diag_d1",
+    "version":  "diag_d1",
+    "start_run_date":  "2026-11-25",
+    "ticket_prefix":  "DIAG-",
+    "order_type":  "LMT",
+    "precedence":  "main_has_priority_flatten_d1_first",
+    "evaluation_start":  "2023-11-20",
+    "warmup_observations":  199,
+    "drop_weekend_rows":  true,
+    "account_notional":  10000000,
+    "trade_in_paper":  true,
+    "params":  {
+                   "in_sample":  200,
+                   "out_of_sample":  50,
+                   "johansen_filter":  false,
+                   "johansen_cv":  95,
+                   "entry_z":  2,
+                   "exit_z":  0.5,
+                   "stop_loss_z":  4.0,
+                   "fee":  2,
+                   "slippage":  0.003,
+                   "risk_pct":  0.05,
+                   "max_holding_period_days":  40,
+                   "halflife_filter_enabled":  true,
+                   "rolling_window_days":  20,
+                   "max_halflife_days":  15
+               },
+    "pairs":  [
+                  {
+                      "name":  "CBCSC",
+                      "assets":  [
+                                     "CB",
+                                     "CSC"
+                                 ],
+                      "multipliers":  [
+                                          200,
+                                          20000
+                                      ],
+                      "paper_sizing":  {
+                                           "default_contracts_leg_a":  1,
+                                           "max_contracts_leg_a":  2,
+                                           "max_relative_hedge_rounding_error":  0.25,
+                                           "min_contracts_leg_b":  1,
+                                           "max_contracts_leg_b":  8
+                                       }
+                  }
+              ],
+    "relaxed_filter":  "johansen_filter",
+    "shadow_evaluation":  {
+                              "start_run_date":  "2026-11-30",
+                              "end_run_date":  "2027-02-26",
+                              "qualifying_main_block_reason":  "johansen_reject",
+                              "metric":  "after_fee_and_slippage_pnl_usd",
+                              "fee_per_contract_per_side":  2,
+                              "slippage_ticks_per_side":  1
+                          }
+}
