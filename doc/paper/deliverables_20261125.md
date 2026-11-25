@@ -4,7 +4,7 @@ Offline readiness package for Pu's manual **CB/CSC** IBKR Paper forward test (pa
 
 ## 1. Runnable Files and Exact Reproduction Commands
 
-Python environment: `statarb` (`C:\Users\25408\miniconda3\envs\statarb\python.exe`). Run from repo root in PowerShell.
+Run all commands in PowerShell from the root of any checkout of branch `pu/paper-day1` or later (for example, `C:\Users\25408\orca\commodities_statistical_arb` once merged, or a worktree checkout), using `C:\Users\25408\miniconda3\envs\statarb\python.exe` directly (`conda` is not on `PATH`).
 
 - **T-A Audit** (`scripts/paper/audit_counts.py` — `doc/paper/audit_and_candidate.md`):
 
@@ -15,15 +15,16 @@ C:\Users\25408\miniconda3\envs\statarb\python.exe scripts/paper/audit_counts.py 
 - **T-B Daily Signal & Replay** (`scripts/paper/daily_signal.py`, `scripts/paper/replay_check.py`, `tests/paper/test_daily_signal.py`, `src/config/paper/{main,shadow}.json` — `doc/paper/daily_signal_validation.md`):
 
 ```powershell
+$py = 'C:\Users\25408\miniconda3\envs\statarb\python.exe'
 $bars = 'C:/CU/IEOR 4511/pdf14_collection_work/data/dated_contracts/eligible_dated_contract_bars.csv.gz'
 $prices = 'C:/CU/IEOR 4511/pdf14_collection_work/continuous_20261105'
-$control = '../roll-v2-backtest/data/future/backtest/roll_v2_20261112/comparison/corrected_v3/v1_control'
-$v1 = '../waspfish/data/future/backtest/pdf14_cb_csc_zo_20261105/V1'
-conda run -n statarb python scripts/paper/replay_check.py --dated-bars $bars --config src/config/paper/main.json --control-prices-dir $prices --control-dir $control --v1-dir $v1 --out-dir data/paper/replay_final
-conda run -n statarb python -m pytest -q tests/paper/test_daily_signal.py
+$control = 'C:/Users/25408/orca/workspaces/commodities_statistical_arb/roll-v2-backtest/data/future/backtest/roll_v2_20261112/comparison/corrected_v3/v1_control'
+$v1 = 'C:/Users/25408/orca/workspaces/commodities_statistical_arb/waspfish/data/future/backtest/pdf14_cb_csc_zo_20261105/V1'
+& $py scripts/paper/replay_check.py --dated-bars $bars --config src/config/paper/main.json --control-prices-dir $prices --control-dir $control --v1-dir $v1 --out-dir data/paper/replay_final
+& $py -m pytest -q tests/paper/test_daily_signal.py
 'as_of,local_symbol,qty,avg_cost' | Set-Content -Encoding ascii data/paper/flat_positions.csv
-conda run -n statarb python scripts/paper/daily_signal.py --dated-bars $bars --config src/config/paper/main.json --positions data/paper/flat_positions.csv --pair CBCSC --as-of 2024-12-19 --out-dir data/paper/cli_main
-conda run -n statarb python scripts/paper/daily_signal.py --dated-bars $bars --config src/config/paper/shadow.json --pair CBCSC --as-of 2024-12-19 --out-dir data/paper/cli_shadow
+& $py scripts/paper/daily_signal.py --dated-bars $bars --config src/config/paper/main.json --positions data/paper/flat_positions.csv --pair CBCSC --as-of 2024-12-19 --out-dir data/paper/cli_main
+& $py scripts/paper/daily_signal.py --dated-bars $bars --config src/config/paper/shadow.json --pair CBCSC --as-of 2024-12-19 --out-dir data/paper/cli_shadow
 ```
 
 - **T-C IBKR Mapping & Reconciliation** (`scripts/paper/ibkr_mapping.py`, `scripts/paper/reconcile_ibkr.py`, `tests/paper/test_reconcile.py` — `doc/paper/reconciliation_validation.md`; full fixture CLI pipeline also in `doc/paper/reconciliation_validation.md`):

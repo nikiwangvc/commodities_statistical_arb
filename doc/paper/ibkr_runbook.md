@@ -2,7 +2,7 @@
 
 Manual IBKR Paper procedure for Pu (`CB` / `CSC`). **Never** run automated live modules (`src/cli/live_multi.py`, `src/runners/**`, `src/brokers/ib/**`, `docker compose up`) — those protected paths remain unapproved and have known contract/sizing/fill-accounting bugs (`doc/paper/audit_and_candidate.md` §2–§3).
 
-Run all commands in PowerShell from the repository root (`osprey/`):
+Run all commands in PowerShell from the root of any checkout of branch `pu/paper-day1` or later (for example, `C:\Users\25408\orca\commodities_statistical_arb` once merged, or a worktree checkout); `conda` is not on `PATH`, so invoke the `statarb` interpreter explicitly:
 
 ```powershell
 $py = 'C:\Users\25408\miniconda3\envs\statarb\python.exe'
@@ -106,7 +106,7 @@ New-Item -ItemType Directory -Force -Path $runDir | Out-Null
 
 ### (c) Run `daily_signal.py` for `main` and `shadow`
 
-Use separate output directories per date and config (`doc/paper/daily_signal_validation.md`; equivalent to `conda run -n statarb python ...` cited there):
+Use separate output directories per date and config (`doc/paper/daily_signal_validation.md`):
 
 ```powershell
 $py = 'C:\Users\25408\miniconda3\envs\statarb\python.exe'
