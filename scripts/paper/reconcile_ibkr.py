@@ -11,9 +11,9 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 if __package__:
-    from .ibkr_mapping import FILLS, NAV, ORDERS, POSITIONS, decimal, write_csv
+    from .ibkr_mapping import BASE_FILLS, CENT, NAV, ORDERS, POSITIONS, PRICE_AUDIT, decimal, normalize_price, write_csv
 else:
-    from ibkr_mapping import FILLS, NAV, ORDERS, POSITIONS, decimal, write_csv
+    from ibkr_mapping import BASE_FILLS, CENT, NAV, ORDERS, POSITIONS, PRICE_AUDIT, decimal, normalize_price, write_csv
 
 SIGNALS = ("run_date version pair leg_a leg_b contract_a contract_b bar_date z entry_z exit_z stop_z "
            "beta mu sigma halflife johansen_pass halflife_pass action block_reason z_distance_to_entry "
@@ -32,7 +32,7 @@ ORDER_SUMMARY = ("date version pair order_ref order_ids scope local_symbol side 
                  "benchmark_price adverse_slippage_cost commission status why_held error_text").split()
 CONTEXT = {"evaluation_start", "evaluation_end", "warmup_start", "warmup_bars",
            "starting_snapshot_sha256", "initial_equity", "data_sha256", "config_sha256"}
-CENT = Decimal("0.01")
+FILL_PRICING = "date exec_id order_ref local_symbol price multiplier".split() + PRICE_AUDIT
 
 
 def read_csv(path, required):
@@ -208,7 +208,7 @@ def run(args):
 
     orders = defaultdict(list)
     broker_orders = read_csv(args.orders, ORDERS)
-    broker_fills = read_csv(args.fills, FILLS)
+    broker_fills = read_csv(args.fills, BASE_FILLS)
     matches_by_order_id = defaultdict(set)
     for row in broker_orders + broker_fills:
         if row["order_id"] and row["order_ref"]:
@@ -228,6 +228,7 @@ def run(args):
         orders[broker_key(row)].append(row)
     zone = ZoneInfo(args.trade_timezone)
     fills = defaultdict(list)
+    fill_pricing = []
     trade_days = set()
     seen = {}
     for row in broker_fills:
@@ -256,9 +257,31 @@ def run(args):
         if row["currency"] != args.currency:
             raise ValueError("Non-ledger currency execution requires currency conversion before reconciliation")
         mult = decimal(row["multiplier"])
+        price = decimal(row["price"])
+        symbol = row["local_symbol"]
+        if any(column in row for column in PRICE_AUDIT):
+            try:
+                checked = normalize_price(
+                    symbol, decimal(row.get("ibkr_price")), decimal(row.get("ibkr_multiplier")),
+                    marks.get((day, symbol)), row.get("price_magnifier"), manual=row["order_ref"].startswith("TEST-"),
+                )
+                expected = price * mult
+                if (checked["price_basis"] != row.get("price_basis")
+                        or checked["price"] != price or checked["multiplier"] != mult
+                        or abs(decimal(row.get("ibkr_notional")) - checked["ibkr_notional"]) > CENT
+                        or abs(decimal(row.get("ibkr_notional")) - expected) > CENT
+                        or abs(decimal(row.get("notional")) - expected) > CENT):
+                    raise ValueError("Normalized price basis or notional disagrees with IBKR inputs")
+            except ValueError as error:
+                raise ValueError(f"{exec_id} ({symbol}, {day}): {error}") from None
+            pricing = {column: row[column] for column in PRICE_AUDIT}
+        else:
+            pricing = dict(price_basis="legacy_unverified", notional=price * mult)
+        fill_pricing.append(dict(date=day, exec_id=exec_id, order_ref=ref, local_symbol=symbol,
+                                 price=price, multiplier=mult, **pricing))
         if multipliers.get(row["local_symbol"]) != mult:
             report(day, "fill", "data", "multiplier", multipliers.get(row["local_symbol"]), mult, ref=ref)
-        row.update(day=day, signed=qty, decimal_price=decimal(row["price"]), fee=fee)
+        row.update(day=day, signed=qty, decimal_price=price, fee=fee)
         fills[identity].append(row)
         trade_days.add(day)
         if fee is None:
@@ -501,7 +524,7 @@ def run(args):
                                           difference(strategy_equity, modeled_equity) if comparable else None,
                                           manual_pnl, unknown_pnl, account_pnl, broker_equity, broker_pnl,
                                           difference(broker_pnl, account_pnl), difference(broker_equity, expected_account_equity)))))
-    return deviations, position_diff, pnl_diff, exposure, summaries, comparable
+    return deviations, position_diff, pnl_diff, exposure, summaries, comparable, fill_pricing
 
 
 def main(argv=None):
@@ -519,12 +542,13 @@ def main(argv=None):
     if args.fee < 0 or args.slippage_bps < 0:
         parser.error("Expected fee and slippage must be nonnegative")
     try:
-        deviations, positions, pnl, exposure, summaries, comparable = run(args)
+        deviations, positions, pnl, exposure, summaries, comparable, fill_pricing = run(args)
         args.out.mkdir(parents=True, exist_ok=True)
         for filename, columns, rows in (
             ("step_deviations.csv", DEVIATIONS, deviations), ("daily_position_diff.csv", POSITION_DIFF, positions),
             ("daily_pnl_diff.csv", PNL_DIFF, pnl), ("execution_exposure.csv", EXPOSURE, exposure),
             ("order_reconciliation.csv", ORDER_SUMMARY, summaries),
+            ("fill_price_audit.csv", FILL_PRICING, sorted(fill_pricing, key=lambda row: (row["date"], row["exec_id"]))),
         ):
             write_csv(args.out / filename, columns, rows)
         counts = Counter((row["category"], row["code"]) for row in deviations)
@@ -546,6 +570,10 @@ def main(argv=None):
         lines.extend(f"- {category} / {code} · {count}" for (category, code), count in sorted(counts.items()))
         if not counts:
             lines.append("No deviations.")
+        bases = Counter(row["price_basis"] for row in fill_pricing)
+        lines.extend(["", "## Fill price basis", "",
+                      "See fill_price_audit.csv for each execution's price basis and per-contract notionals."])
+        lines.extend(f"- {basis} · {count}" for basis, count in sorted(bases.items()))
         lines.extend(["", "## Exposure", "",
                       "Execution exposure rows show signed requested and filled quantities by dated leg, "
                       "with the residual measured against full execution. Daily position rows show resulting exposure.",
