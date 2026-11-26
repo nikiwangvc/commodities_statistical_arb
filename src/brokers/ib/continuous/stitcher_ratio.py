@@ -327,6 +327,7 @@ def stitch_ratio(
     method: AdjustMethod = "ratio",
     return_events: bool = False,
     forced_rolls: list[dict] | None = None,
+    bound_segments: bool = True,
 ) -> Tuple[pd.DataFrame, pd.DataFrame] | tuple:
     """
     Build continuous front-month (CL1!) and back-month (CL2!) price series.
@@ -426,7 +427,14 @@ def stitch_ratio(
     # ------------------------------------------------------------------
     # Walk backwards through roll events accumulating adjustments
     # ------------------------------------------------------------------
-    for roll_date, reason, front_c, back_c, next_c in reversed(rolls):
+    # Audit fix 2: each historical segment starts at the previous roll date. Without this lower
+    # bound a contract contributes every bar it has before its roll date, and the final
+    # drop_duplicates keeps, for each date, the furthest contract that has data: with several
+    # months of bars per contract the "front" and "second" series then hold the same contract.
+    _roll_dates = [r[0] for r in rolls]
+    for _idx in range(len(rolls) - 1, -1, -1):
+        roll_date, reason, front_c, back_c, next_c = rolls[_idx]
+        prev_roll_date = _roll_dates[_idx - 1] if (_idx > 0 and bound_segments) else None
         df_f = _get(front_c)
         df_b = _get(back_c)
         df_n = _get(next_c)
@@ -518,6 +526,9 @@ def stitch_ratio(
         # Historical segment: bars strictly BEFORE the roll date
         seg_f = df_f[df_f["date"] < roll_date][_safe_cols(df_f)].copy()
         seg_b = df_b[df_b["date"] < roll_date][_safe_cols(df_b)].copy()
+        if prev_roll_date is not None:
+            seg_f = seg_f[seg_f["date"] >= prev_roll_date]
+            seg_b = seg_b[seg_b["date"] >= prev_roll_date]
 
         if not seg_f.empty and can_front:
             if method == "ratio":
