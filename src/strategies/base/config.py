@@ -32,3 +32,22 @@ class WFAStrategyConfig(StrategyConfig, frozen=True):
     halflife_filter_enabled: bool = True        # enable/disable half-life filtering
     rolling_window_days: int = 20               # window for half-life calculation
     max_halflife_days: int = 15                 # maximum allowed half-life for entry
+    # ── Audit fixes (branch fix/engine-audit). Every switch is OFF by default, so the
+    #    behaviour as delivered is unchanged until a configuration turns a fix on.
+    #    See research/fix_engine_audit/README.md for the evidence behind each one.
+    # Fix 1, timing: act only when both legs' bars carry the same date.
+    sync_legs: bool = False
+    fill_lag_bars: int = 0             # with sync_legs: 0 = fill at the signal close, 1 = next paired close
+    # Fix 5, liquidity: cap each order at a share of average daily volume (0 = off).
+    max_participation: float = 0.0
+    adv_window: int = 20
+    charge_rolls: bool = False         # pay a round trip when the held contract changes
+    # Fix 6, sizing: size on the real distance between the entry z and the stop.
+    size_on_entry_z: bool = False
+    max_gross_leverage: float = 0.0    # cap on (notional A + notional B) / NAV (0 = off)
+    # Fix 7, hedge ratio: "abs" (as delivered) or "strict" (window rejected when the
+    # estimate is not positive or lies outside [beta_min, beta_max]).
+    beta_policy: str = "abs"
+    beta_min: float = 0.2
+    beta_max: float = 5.0
+    fixed_beta: float = 0.0            # > 0 forces the hedge ratio (1.0 for a calendar spread)

@@ -86,7 +86,20 @@ class EstimationMixin:
         # ── Johansen succeeded ────────────────────────────────────────────
         self._johansen_ok = True
         beta = -cv[1] / cv[0]
-        if beta <= 0.0:
+        beta_rejected = False
+        fixed_beta = float(getattr(self.config, "fixed_beta", 0.0) or 0.0)
+        if fixed_beta > 0.0:
+            # Calendar spread: one contract against one (audit fix 7).
+            beta = fixed_beta
+        elif getattr(self.config, "beta_policy", "abs") == "strict":
+            # Audit fix 7: a negative estimate is not a hedge; do not flip its sign.
+            lo = float(getattr(self.config, "beta_min", 0.0))
+            hi = float(getattr(self.config, "beta_max", float("inf")))
+            if beta <= 0.0 or beta < lo or beta > hi:
+                beta_rejected = True
+                log.info("Hedge ratio rejected at bar %d: beta=%.4f outside (0, [%.2f, %.2f]]", n, beta, lo, hi)
+            beta = abs(beta)
+        elif beta <= 0.0:
             beta = abs(beta)
 
         spreads = [
@@ -105,6 +118,12 @@ class EstimationMixin:
             "WFA re-estimate at bar %d: β=%.4f  μ=%.4f  σ=%.6f",
             n, beta, self._is_mu, self._is_sigma,
         )
+        if beta_rejected:
+            # Parameters stay available for the record, but no entry is allowed in this window.
+            self._johansen_ok = False
+            self._on_estimate_updated()
+            return
+
         if self.config.johansen_filter and not result.get("is_cointegrated", False):
             self._johansen_ok = False
             log.info(

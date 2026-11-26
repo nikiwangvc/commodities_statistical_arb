@@ -46,6 +46,7 @@ def dollar_neutral_qty(
     price_b: float,
     mult_b: float,
     beta: float,
+    max_gross_leverage: float = 0.0,
 ) -> Tuple[float, float]:
     """Compute dollar-neutral contract quantities for one spread tranche.
 
@@ -95,6 +96,12 @@ def dollar_neutral_qty(
     max_notional = 100_000_000  # 100 million USD
     if notional_a > max_notional:
         notional_a = max_notional
+
+    # Audit fix 6: cap gross exposure (notional A + |beta| * notional A) at a multiple of NAV.
+    if max_gross_leverage and max_gross_leverage > 0.0:
+        gross_cap = max_gross_leverage * nav / (1.0 + abs(beta))
+        if notional_a > gross_cap:
+            notional_a = gross_cap
     
     denom_a = price_a * mult_a
     denom_b = price_b * mult_b

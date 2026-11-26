@@ -106,6 +106,10 @@ class SignalExecutionMixin:
             self._current_halflife,
         )
 
+    def _apply_liquidity_cap(self, qty_a: float, qty_b: float, date_val) -> tuple[float, float]:
+        """Hook for the volume cap (audit fix 5). Overridden where market data is attached."""
+        return qty_a, qty_b
+
     def _execute_signal(
         self,
         z: float,
@@ -199,7 +203,10 @@ class SignalExecutionMixin:
             return
 
         # 7. Size position
-        stop_distance_z = self.config.stop_loss_z - self.config.entry_z
+        # Audit fix 6: the entry happens at |z| below entry_z (crossover back inside the band),
+        # so the distance to the stop is stop_loss_z - |z|, not stop_loss_z - entry_z.
+        entry_ref = absz if getattr(self.config, "size_on_entry_z", False) else self.config.entry_z
+        stop_distance_z = self.config.stop_loss_z - entry_ref
         qty_a, qty_b = dollar_neutral_qty(
             nav=nav,
             risk_pct=self.config.risk_pct,
@@ -210,7 +217,13 @@ class SignalExecutionMixin:
             price_b=price_b,
             mult_b=self.config.mult_b,
             beta=self._is_beta,
+            max_gross_leverage=float(getattr(self.config, "max_gross_leverage", 0.0) or 0.0),
         )
+        if qty_a < 1e-10 or qty_b < 1e-10:
+            return
+
+        # Audit fix 5: cap both legs at a share of average daily volume (hook, no-op by default).
+        qty_a, qty_b = self._apply_liquidity_cap(qty_a, qty_b, date_val)
         if qty_a < 1e-10 or qty_b < 1e-10:
             return
 
