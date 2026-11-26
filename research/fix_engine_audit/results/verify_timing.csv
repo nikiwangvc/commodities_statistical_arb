@@ -1,0 +1,12 @@
+pair,0_as_delivered_b_same_date,0_as_delivered_b_previous_date,1_timing_b_same_date,1_timing_b_previous_date,fills,fills_at_close_of_fill_date,fills_one_pair_after_signal
+HO_HO2,0.0024,1.0,1.0,0.0024,36,36,36
+GC_GC2,0.0024,1.0,1.0,0.0024,56,56,56
+CL_HO,0.0,1.0,1.0,0.0,28,28,26
+ZS_ZW,0.01,1.0,1.0,0.01,24,24,24
+RS_ZW,0.0102,1.0,1.0,0.0102,32,32,32
+CB_CSC,0.019,1.0,1.0,0.019,32,32,32
+CB_ZO,0.0127,1.0,1.0,0.0126,20,20,20
+CSC_ZO,0.0126,1.0,1.0,0.0126,16,16,14
+DA_ZO,0.0126,1.0,1.0,0.0126,28,28,26
+CT_ZO,0.0129,1.0,1.0,0.0129,32,32,32
+ZO_ZR,0.0113,1.0,1.0,0.0113,40,40,40

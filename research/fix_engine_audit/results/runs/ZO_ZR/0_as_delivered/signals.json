@@ -1,0 +1,142 @@
+[
+ {
+  "date": "2024-02-06",
+  "action": "long_spread",
+  "z": -1.927887915943642,
+  "spread": -1.2199023353141616,
+  "tranche": 1
+ },
+ {
+  "date": "2024-03-18",
+  "action": "max_holding_period",
+  "z": -1.4182601691952053,
+  "spread": -1.1297297544919243,
+  "tranche": 0
+ },
+ {
+  "date": "2024-04-17",
+  "action": "long_spread",
+  "z": -1.5063646404944921,
+  "spread": -6.494425430014812,
+  "tranche": 1
+ },
+ {
+  "date": "2024-05-28",
+  "action": "max_holding_period",
+  "z": -1.0630161756763672,
+  "spread": -6.378491063761844,
+  "tranche": 0
+ },
+ {
+  "date": "2024-07-11",
+  "action": "long_spread",
+  "z": -1.49497509556935,
+  "spread": 4.277498815333231,
+  "tranche": 1
+ },
+ {
+  "date": "2024-08-20",
+  "action": "max_holding_period",
+  "z": -1.4327594185934753,
+  "spread": 4.283450989780196,
+  "tranche": 0
+ },
+ {
+  "date": "2024-10-14",
+  "action": "short_spread",
+  "z": 1.8583493419783514,
+  "spread": 1.3737421834053896,
+  "tranche": 1
+ },
+ {
+  "date": "2024-11-25",
+  "action": "max_holding_period",
+  "z": 1.1342084256943878,
+  "spread": 1.3256367546935222,
+  "tranche": 0
+ },
+ {
+  "date": "2025-01-02",
+  "action": "short_spread",
+  "z": 1.619246522125188,
+  "spread": -3.823851557689573,
+  "tranche": 1
+ },
+ {
+  "date": "2025-02-11",
+  "action": "max_holding_period",
+  "z": 2.148655883537499,
+  "spread": -3.746485785953184,
+  "tranche": 0
+ },
+ {
+  "date": "2025-02-12",
+  "action": "short_spread",
+  "z": 0.511418427050478,
+  "spread": 2.093532483057865,
+  "tranche": 1
+ },
+ {
+  "date": "2025-02-13",
+  "action": "exit",
+  "z": 0.4677055096301105,
+  "spread": 2.0897134065542433,
+  "tranche": 0
+ },
+ {
+  "date": "2025-02-26",
+  "action": "short_spread",
+  "z": 1.752607925003201,
+  "spread": 2.20197177121127,
+  "tranche": 1
+ },
+ {
+  "date": "2025-04-07",
+  "action": "max_holding_period",
+  "z": 1.2762329475198742,
+  "spread": 2.1603522090593237,
+  "tranche": 0
+ },
+ {
+  "date": "2025-05-20",
+  "action": "short_spread",
+  "z": 1.984168492951492,
+  "spread": 3.305835259316195,
+  "tranche": 1
+ },
+ {
+  "date": "2025-06-30",
+  "action": "max_holding_period",
+  "z": 2.8890831688666907,
+  "spread": 3.379956082879836,
+  "tranche": 0
+ },
+ {
+  "date": "2025-07-21",
+  "action": "short_spread",
+  "z": 1.9135333757348418,
+  "spread": 5.205472843589937,
+  "tranche": 1
+ },
+ {
+  "date": "2025-09-02",
+  "action": "max_holding_period",
+  "z": 0.9314945696113144,
+  "spread": 5.151989161030228,
+  "tranche": 0
+ },
+ {
+  "date": "2026-03-02",
+  "action": "short_spread",
+  "z": 1.6114468595745988,
+  "spread": 4.565932849197872,
+  "tranche": 1
+ },
+ {
+  "date": "2026-03-11",
+  "action": "stop_loss",
+  "z": 4.324772458522556,
+  "spread": 4.6928335696755035,
+  "tranche": 0
+ }
+]

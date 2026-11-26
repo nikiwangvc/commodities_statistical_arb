@@ -1,0 +1,122 @@
+{
+ "CB": {
+  "rows": 808,
+  "first": "2023-01-04",
+  "last": "2026-04-10",
+  "rolls": 41,
+  "median_volume": 33.0,
+  "factor_end": 0.7680773147087041
+ },
+ "CSC": {
+  "rows": 824,
+  "first": "2023-01-04",
+  "last": "2026-04-10",
+  "rolls": 41,
+  "median_volume": 139.5,
+  "factor_end": 0.667912105572818
+ },
+ "DA": {
+  "rows": 837,
+  "first": "2023-01-03",
+  "last": "2026-04-10",
+  "rolls": 40,
+  "median_volume": 544.0,
+  "factor_end": 0.6869242715017898
+ },
+ "ZO": {
+  "rows": 820,
+  "first": "2023-01-04",
+  "last": "2026-04-10",
+  "rolls": 16,
+  "median_volume": 345.0,
+  "factor_end": 1.0037497361630359
+ },
+ "ZR": {
+  "rows": 820,
+  "first": "2023-01-04",
+  "last": "2026-04-10",
+  "rolls": 20,
+  "median_volume": 511.5,
+  "factor_end": 1.1053644350686256
+ },
+ "CL": {
+  "rows": 850,
+  "first": "2023-01-03",
+  "last": "2026-04-10",
+  "rolls": 39,
+  "median_volume": 196431.0,
+  "factor_end": 1.2731723576776997
+ },
+ "HO": {
+  "rows": 850,
+  "first": "2023-01-03",
+  "last": "2026-04-10",
+  "rolls": 39,
+  "median_volume": 23951.5,
+  "factor_end": 1.6542226561352
+ },
+ "HO2": {
+  "rows": 850,
+  "first": "2023-01-03",
+  "last": "2026-04-10",
+  "rolls": 39,
+  "median_volume": 9005.5,
+  "factor_end": 1.6708401217546838
+ },
+ "RS": {
+  "rows": 817,
+  "first": "2023-01-04",
+  "last": "2026-04-10",
+  "rolls": 17,
+  "median_volume": 23326.0,
+  "factor_end": 0.8779581107231667
+ },
+ "CC": {
+  "rows": 803,
+  "first": "2023-01-04",
+  "last": "2026-04-10",
+  "rolls": 17,
+  "median_volume": 14171.0,
+  "factor_end": 1.7474834558213548
+ },
+ "CT": {
+  "rows": 798,
+  "first": "2023-01-04",
+  "last": "2026-04-10",
+  "rolls": 14,
+  "median_volume": 20095.5,
+  "factor_end": 0.8342826340479584
+ },
+ "ZS": {
+  "rows": 820,
+  "first": "2023-01-04",
+  "last": "2026-04-10",
+  "rolls": 23,
+  "median_volume": 76993.5,
+  "factor_end": 1.0377000916098365
+ },
+ "ZW": {
+  "rows": 820,
+  "first": "2023-01-04",
+  "last": "2026-04-10",
+  "rolls": 16,
+  "median_volume": 42807.5,
+  "factor_end": 0.6611738722543355
+ },
+ "GC": {
+  "rows": 848,
+  "first": "2023-01-03",
+  "last": "2026-04-10",
+  "rolls": null,
+  "median_volume": 152238.5,
+  "factor_end": 1.0
+ },
+ "GC2": {
+  "rows": 848,
+  "first": "2023-01-03",
+  "last": "2026-04-10",
+  "rolls": null,
+  "median_volume": 618.5,
+  "factor_end": 1.0
+ }
+}

@@ -1,0 +1,2 @@
+start,end,n_days,total_return,cagr,ann_vol,sharpe,sortino,max_drawdown,calmar,nt_stats_returns,nt_stats_general,lag_name,assets
+2023-02-06,2026-04-10,798,0.0,0.0,0.0,0.0,0.0,0.0,0.0,"{'Returns Volatility (252 days)': nan, 'Average (Return)': nan, 'Average Loss (Return)': nan, 'Average Win (Return)': nan, 'Sharpe Ratio (252 days)': nan, 'Sortino Ratio (252 days)': nan, 'Profit Factor': nan, 'Risk Return Ratio': nan}",{},ZS_ZW,ZS/ZW
