@@ -129,6 +129,26 @@ def run_single_lag(
     # ── BacktestEngine ────────────────────────────────────────────────────
     engine = create_backtest_engine(lag_name)
 
+    # ── audit fixes 3 to 5: actual-contract market data and cost model ─────
+    market = None
+    market_dir = params.get("market_dir")
+    if market_dir and use_futures:
+        from src.engine.backtest.market import PairMarket
+        from src.engine.backtest.costs import AuditFeeModel
+        point_values = params.get("point_values") or [mult_a, mult_b]
+        market = PairMarket.from_dir(str(market_dir), [sym_a, sym_b], point_values, VENUE_NAME)
+        if market is None:
+            log.warning("%s: market_dir given but <symbol>_market.csv files not found; costs as delivered.", lag_name)
+        else:
+            venue_fee_model = AuditFeeModel(
+                market,
+                fee_per_contract   = raw_fee,
+                ticks_per_contract = float(params.get("cost_ticks", 0.0)),
+                impact_y           = float(params.get("impact_y", 0.0)),
+                adv_window         = int(params.get("adv_window", 20)),
+                impact_on_spread   = bool(params.get("impact_on_spread", False)),
+            )
+
     engine.add_venue(
         venue                  = Venue(VENUE_NAME),
         oms_type               = OmsType.NETTING,
@@ -164,8 +184,22 @@ def run_single_lag(
         halflife_filter_enabled = bool(params.get("halflife_filter_enabled", True)),
         rolling_window_days = int(params.get("rolling_window_days", 20)),
         max_halflife_days = int(params.get("max_halflife_days", 15)),
+        # Audit switches (all off unless the parameter file turns them on)
+        sync_legs          = bool(params.get("sync_legs", False)),
+        fill_lag_bars      = int(params.get("fill_lag_bars", 0)),
+        max_participation  = float(params.get("max_participation", 0.0)),
+        adv_window         = int(params.get("adv_window", 20)),
+        charge_rolls       = bool(params.get("charge_rolls", False)),
+        size_on_entry_z    = bool(params.get("size_on_entry_z", False)),
+        max_gross_leverage = float(params.get("max_gross_leverage", 0.0)),
+        beta_policy        = str(params.get("beta_policy", "abs")),
+        beta_min           = float(params.get("beta_min", 0.2)),
+        beta_max           = float(params.get("beta_max", 5.0)),
+        fixed_beta         = float(params.get("fixed_beta", 0.0)),
     )
     strategy = WFAStrategy(config=strategy_cfg)
+    if market is not None and hasattr(strategy, "attach_market"):
+        strategy.attach_market(market)
     engine.add_strategy(strategy)
 
     # ── run ───────────────────────────────────────────────────────────────
@@ -196,10 +230,17 @@ def run_single_lag(
     )
 
     # ── custom matplotlib chart ───────────────────────────────────────────
-    generate_chart(
-        lag_name, sym_a, sym_b, strategy, output_dir,
-        initial_cash, in_sample, out_of_sample, params
-    )
+    if params.get("make_chart", True):
+        generate_chart(
+            lag_name, sym_a, sym_b, strategy, output_dir,
+            initial_cash, in_sample, out_of_sample, params
+        )
+
+    # ── audit records: cost breakdown, volume caps, rolls, estimation windows ──
+    if market is not None:
+        pd.DataFrame(venue_fee_model.records).to_csv(os.path.join(output_dir, "cost_breakdown.csv"), index=False)
+        pd.DataFrame(getattr(strategy, "rec_caps", [])).to_csv(os.path.join(output_dir, "liquidity_caps.csv"), index=False)
+        pd.DataFrame(getattr(strategy, "rec_rolls", [])).to_csv(os.path.join(output_dir, "rolls.csv"), index=False)
 
     # ── official NautilusTrader reporting ─────────────────────────────────
     off_positions_df, off_fills_df, off_account_df = \
