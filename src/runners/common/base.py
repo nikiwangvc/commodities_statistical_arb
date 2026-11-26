@@ -165,4 +165,13 @@ def _build_strategy_config(
         halflife_filter_enabled=bool(params.get("halflife_filter_enabled", True)),
         rolling_window_days=int(params.get("rolling_window_days", 20)),
         max_halflife_days=int(params.get("max_halflife_days", 15)),
+        # Audit switches shared with the backtest (off unless the parameter file turns them on).
+        # The live strategy already pairs both legs on the same date (on_external_bar), so the
+        # timing switch is a backtest matter only.
+        size_on_entry_z=bool(params.get("size_on_entry_z", False)),
+        max_gross_leverage=float(params.get("max_gross_leverage", 0.0)),
+        beta_policy=str(params.get("beta_policy", "abs")),
+        beta_min=float(params.get("beta_min", 0.2)),
+        beta_max=float(params.get("beta_max", 5.0)),
+        fixed_beta=float(lag_data.get("fixed_beta", params.get("fixed_beta", 0.0))),
     )

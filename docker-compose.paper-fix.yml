@@ -1,0 +1,37 @@
+# Paper run of the branch fix/engine-audit, next to the existing futures service.
+# Not yet tested: it needs an Interactive Brokers paper session (TWS_USERID, TWS_PASSWORD and
+# TRADING_MODE=paper in .env, as for the existing services).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.paper-fix.yml up -d ib-gateway live-future-fix
+#
+# The service uses its own client id, state database and monitor folder
+# (src/config/live_future_paper_fix.json), its own pair list (lags_future_paper_fix.json)
+# and the parameters with the audit fixes on (backtest_params_future_fixed.json).
+services:
+  live-future-fix:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    container_name: statsarb-live-future-fix
+    volumes:
+      - ./data:/app/data
+      - ./src/config:/app/src/config:ro
+    depends_on:
+      ib-gateway:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ:-UTC}
+    command:
+      - python
+      - src/cli/live_multi.py
+      - --type
+      - future
+      - --live-config
+      - src/config/live_future_paper_fix.json
+      - --lags-file
+      - src/config/lags_future_paper_fix.json
+      - --params-file
+      - src/config/backtest_params_future_fixed.json
+      - --log-level
+      - ${LOG_LEVEL:-INFO}

@@ -1,0 +1,20 @@
+{
+  "_comment": "Paper run of the fix branch, next to the existing setup: separate client id, state database and monitor folder.",
+  "default_exchange": "CME",
+  "ib": {
+    "host": "ib-gateway",
+    "port": 4004,
+    "client_id": 3
+  },
+  "initial_cash": 200000.0,
+  "state_db": "data/future/paper_fix/state.db",
+  "monitor_dir": "data/future/paper_fix/monitor",
+  "history_years": 2,
+  "roll_days": 5,
+  "duration_str": "6 M",
+  "twap": {
+    "notional_per_slice": 20000.0,
+    "n_slices": 5,
+    "interval_sec": 120
+  }
+}

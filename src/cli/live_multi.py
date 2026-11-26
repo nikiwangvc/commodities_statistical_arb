@@ -48,6 +48,9 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="Path to live_<type>.json.  Defaults to src/config/live_<type>.json")
     p.add_argument("--lags-file", default=None,
                    help="Override default lags JSON path.")
+    p.add_argument("--params-file", default=None,
+                   help="Override the strategy parameter file (default: "
+                        "src/config/backtest_params_<type>.json).")
     p.add_argument("--log-level", default="INFO",
                    choices=["DEBUG", "INFO", "WARNING", "ERROR"])
     p.add_argument("--flatten-on-exit", action="store_true",
@@ -84,7 +87,7 @@ def main(argv: list[str] | None = None) -> None:
     live_cfg = _load_json(live_config_path)
     lags_cfg = _load_json(lags_file)
 
-    params_file = os.path.join(
+    params_file = args.params_file or os.path.join(
         _PROJECT_ROOT, "src", "config", f"backtest_params_{universe_type}.json"
     )
     params = _load_json(params_file) if os.path.isfile(params_file) else {}
