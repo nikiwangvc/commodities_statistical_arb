@@ -166,7 +166,7 @@ $steps=@(
  @('(1) Data','Databento top-up of the previous day''s closes.',142,$true),
  @('(2) Signal','run_daily.ps1 / daily_signal.py: computes z, decides trade or no trade, and logs the reason.',196,$true),
  @('(3) Ticket','order_ticket.csv (contract, side, qty, limit).',142,$true),
- @('(4) Order','ib_paper_trader.py preview, then place (Pu confirms by typing "yes") {->} IBKR Paper.',186,$false),
+ @('(4) Order','ib_paper_trader.py preview, then place (I confirm by typing "yes") {->} IBKR Paper.',186,$false),
  @('(5) Check','Export + reconcile_ibkr.py (fills, positions, NAV vs our book).',150,$true)
 )
 $x=44
