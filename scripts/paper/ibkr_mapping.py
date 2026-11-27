@@ -100,8 +100,11 @@ def read_manual_map(path):
             if not ref or ref.upper().startswith("TEST-") or ref.endswith("-R1") or not any(v for _, v in entries):
                 raise ValueError("Invalid manual order map row")
             for name, value in entries:
-                if value and ((not re.fullmatch(r"-?[1-9]\d*", value))
-                              or ids.setdefault((name, value), ref) != ref):
+                numeric_id = re.fullmatch(r"-?[1-9]\d*", value)
+                mobile_order_id = name == "ib_order_id" and re.fullmatch(
+                    r"[0-9a-fA-F]{8}(?:\.[0-9a-fA-F]{8}){2}\.[0-9a-fA-F]{4}", value
+                )
+                if value and (not (numeric_id or mobile_order_id) or ids.setdefault((name, value), ref) != ref):
                     raise ValueError("Invalid or conflicting manual order identifier")
     return ids
 

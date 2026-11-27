@@ -2,6 +2,7 @@
 
 from decimal import Decimal
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -83,6 +84,41 @@ class ReconcileTests(unittest.TestCase):
         self.positions.append(dict(AccountId="DU0000000", ReportDate=LAST, Symbol=fill["Symbol"],
                                    Quantity=abs(signed_qty), Side="Long" if signed_qty > 0 else "Short",
                                    CostBasisPrice=fill["TradePrice"], LevelOfDetail="SUMMARY"))
+
+    def test_mobile_order_identity_and_api_normalization(self):
+        mobile_id = "02c35fbf.0002ee0b.6b06d7e0.0001"
+        mobile_map = self.work / "manual_order_map.csv"
+        mobile_map.write_text(
+            "ticket_id,ib_order_id,perm_id\nDIAG-CSC," + mobile_id + ",\nDIAG-CB,,697772767\n"
+        )
+        matches = mapping.read_manual_map(mobile_map)
+        raw = self.work / "mobile.csv"
+        raw.write_text(
+            "OrderID,ExecID,DateTime,LocalSymbol,Multiplier,PriceMagnifier,Currency,Side,Quantity,TradePrice,Commission,source\n"
+            + mobile_id + ",151134289S,2026-11-25 13:38:23,CSCF7,20000,1,USD,SELL,1,1.583,2.96,mobile_trade_details\n"
+        )
+        fill, = mapping.normalize("ib_api", raw, zone=ZONE, manual=matches)
+        self.assertEqual(fill["order_ref"], "DIAG-CSC")
+        self.assertEqual(fill["notional"], Decimal("31660"))
+        self.assertEqual(mapping.manual_ref("", "", "697772767", matches), "DIAG-CB")
+        mobile_map.write_text("ticket_id,perm_id\nDIAG-CSC," + mobile_id + "\n")
+        with self.assertRaisesRegex(ValueError, "Invalid or conflicting"):
+            mapping.read_manual_map(mobile_map)
+
+    def test_diag_cli_accepts_missing_replay_valuations(self):
+        self.execute()
+        replay = self.work / "replay"
+        shutil.copytree(FIXTURE / "replay", replay)
+        daily = replay / "actual_daily_union.csv"
+        baseline = rows(daily)
+        baseline[-1].update(net_pnl="", equity="")
+        mapping.write_csv(daily, baseline[0].keys(), baseline)
+        self.recon_args[self.recon_args.index("--replay") + 1] = str(replay)
+        recon.main([*self.recon_args, "--version", "diag_d1"])
+        final = rows(self.out / "daily_pnl_diff.csv")[-1]
+        self.assertEqual(final["date"], LAST)
+        self.assertEqual(final["replay_pnl"], "")
+        self.assertEqual(final["replay_equity"], "")
 
     def test_exact_match_and_tws(self):
         # Split a full fill at the same price to exercise aggregation and rerun deduplication.

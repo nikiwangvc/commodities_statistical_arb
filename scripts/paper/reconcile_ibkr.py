@@ -513,8 +513,8 @@ def run(args):
         if expected_account_equity is not None:
             expected_account_equity = expected_account_equity + account_pnl + flow if None not in (account_pnl, flow) else None
         baseline = replay_daily.get(day)
-        modeled_pnl = decimal(baseline["net_pnl"]) if baseline else None
-        modeled_equity = decimal(baseline["equity"]) if baseline else None
+        modeled_pnl = optional_number(baseline["net_pnl"]) if baseline else None
+        modeled_equity = optional_number(baseline["equity"]) if baseline else None
         if replay_equity is not None:
             replay_equity = replay_equity + ledger_replay if ledger_replay is not None else None
         if baseline is None:
@@ -542,7 +542,7 @@ def main(argv=None):
     parser.add_argument("--position-dates", type=Path)
     parser.add_argument("--manual-map", type=Path)
     parser.add_argument("--trade-timezone", required=True)
-    parser.add_argument("--version", choices=("main", "shadow"), default="main")
+    parser.add_argument("--version", choices=("main", "shadow", "diag_d1"), default="main")
     parser.add_argument("--currency", default="USD")
     parser.add_argument("--fee", type=decimal, default=Decimal("2"))
     parser.add_argument("--slippage-bps", type=decimal, default=Decimal(0))
