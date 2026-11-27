@@ -15,7 +15,7 @@ $final=Join-Path $OutDir 'paper_trading_update_20261127.pptx'
 $pdfPath=Join-Path $OutDir 'paper_trading_update_20261127.pdf'
 foreach($p in @($final,$pdfPath)){ if(Test-Path -LiteralPath $p){ Remove-Item -LiteralPath $p -Force } }
 
-$TOTAL=9
+$TOTAL=8
 $DATE='27 November 2026'
 $D1='D1 = diagnostic version (Johansen gate relaxed, late entry, pre-registered 2026-11-25 15:40 ET). Not the main strategy; its P&L is not evidence of edge.'
 
@@ -104,44 +104,55 @@ function Arrow($s,[double]$x1,[double]$y,[double]$x2) {
 }
 
 # ---------------------------------------------------------------- 1 Title
-$s=NewSlide 'Course project status for the instructor and sponsor' 'Commodity pair forward test on IBKR Paper' 1
+$s=NewSlide 'Two-week status for the course instructor and sponsor' 'Commodity pair forward test on IBKR Paper' 1
 [void](Txt $s 'Pair: CB (CME butter) / CSC (CME cash-settled cheese). Broker: IBKR Paper account (simulated fills, no real money).' 44 140 872 40 17 $ink $false)
-$st=Txt $s 'Status: running' 44 196 872 40 30 $navy $true
-[void](Txt $s 'Daily signal and tickets run from run date 2026-11-25. First IBKR Paper orders, fills and reconciliation: [TBD].' 44 242 872 44 17 $ink $false)
+[void](Txt $s 'Status: paper trading is live' 44 192 872 40 30 $navy $true)
+[void](Txt $s 'D1 diagnostic orders were submitted on IBKR Paper on 2026-11-25. The CSC leg filled; the CB leg is still working. The main version has had no signal so far.' 44 238 872 48 17 $ink $false)
 $rows=@(
  @('What this deck shows','What it does not show'),
- @('The paper-trading pipeline running end to end: data {->} signal {->} ticket {->} IBKR Paper order {->} fills {->} reconciliation.','Any strategy edge. The reviewed backtests lose money on every variant, with one CB/CSC trade each.'),
- @('Offline validation results and the first IBKR Paper evidence.','Performance of D1. D1 is a diagnostic version used to exercise the pipeline.')
+ @('Two weeks of replication and code review, the paper pipeline, the first IBKR Paper fills and what they revealed.','Any strategy edge. The reviewed backtests lose money on every variant, with one or two trades per pair.'),
+ @('D1, a diagnostic version used to exercise the order and fill path while main is silent.','Performance of D1. Its P&L is not evidence of edge.')
 )
 [void](Table $s $rows @(436,436) 44 300 150 13)
 Footer $s $D1
 
-# ---------------------------------------------------------------- 2 Why CB/CSC
-$s=NewSlide 'Selected by the 2026-11-25 readiness audit, against CSC/ZO. The test is about plumbing, not edge.' 'What we are testing, and why CB/CSC' 2
+# ---------------------------------------------------------------- 2 Work: data and replication
+$s=NewSlide 'Two weeks of work (1/2). Evaluation 2023-11-20..2026-04-10, $10m account per pair, V1 = PDF rules with corrected units.' 'Data and replication against the PDF' 2
 $rows=@(
- @('Audit criterion','CB / CSC','CSC / ZO (alternative)'),
- @('Stable hedge ratio','Traded fit beta 0.6468; {+/-}10-bar windows give 0.629{--}1.046; Johansen passes 20 of 21','Beta ranges 0.738{--}50.7; one trade at beta 18.32 was effectively an outright ZO short'),
- @('Same CME session','Both CME dairy; 0 dates only in CB, 10 only in CSC; combo stays on one exchange','CME vs CBOT; cross-exchange routing'),
- @('Economic link','Milk-component products priced off the same dairy complex','Cheese vs oats: weak, at most through feed cost')
+ @('Work item','Result'),
+ @('Data acquisition','Databento dated contracts for 10 commodities, covering 11 of the 14 PDF pairs (TT/ZS, TT/TT2, C/CC still lack data). Topped up to 2026-11-24 for the paper test.'),
+ @('Replication: CB/CSC','V1 {-}3.29% from 1 trade (40-day time exit) vs PDF +2.1% from 1 trade (2 days). Returns rounded.'),
+ @('Replication: CSC/ZO','V1 {-}3.84% from 2 trades vs PDF +5.6% from 1 trade (8 days). Returns rounded.'),
+ @('Gap diagnosis','Not units (V0 and V1 give identical signals). Not ratio adjustment (actual-contract P&L still {-}2.60% / {-}3.84%). Not timing: none of 16 timing / filter / exit settings matches. Not time sync. CSC/ZO trade 2 rests on a roll-distorted beta.'),
+ @('Still open','Price source and roll table, the exact entry rule and the Johansen settings behind the PDF. We asked for the PDF''s trade dates.')
 )
-$rows[1][1]=$rows[1][1].Replace('{+/-}',[string][char]0x00B1)
-[void](Table $s $rows @(170,370,332) 44 126 190 12.5)
-[void](Txt $s 'Backtest baseline (roll-v2, reviewed)' 44 334 872 22 16 $navy $true)
-[void](Txt $s ('All six runs (2 pairs {x} 3 roll variants) lose money on both accounting bases. CB/CSC has one completed spread trade per variant, ' +
- 'e.g. V1 control {-}3.29% on synthetic-index fills and {-}2.60% on actual dated contracts (rounded). ' +
- 'Main rules give 0.42 CB/CSC entries per year, so a natural main signal in two weeks has a {~}1.6% chance.') 44 360 872 74 14 $ink $false)
-[void](Txt $s 'Few trades do not establish edge; the forward test checks that signals, orders, fills and accounting agree.' 44 440 872 22 14 $gray $true)
-Footer $s 'Sources: doc/paper/audit_and_candidate.md section 1 and section 5; doc/replication/roll_v2_results.md (raw comparison table; evaluation 2023-11-20..2026-04-10; $10m account per pair; $2/contract/side).'
+[void](Table $s $rows @(190,682) 44 126 340 12.5)
+Footer $s 'Sources: doc/replication/meeting_20261106_cb_csc_zo.md, v1_audit_runs.md, real_contract_pnl.md, timing_sensitivity.md, time_sync_test.md, beta_stability.md; doc/paper/databento_topup.md.'
 
-# ---------------------------------------------------------------- 3 Pipeline
-$s=NewSlide 'Signal on source close D, ticket on run date D+1, order near the next paired close. No code connects to the broker.' 'Pipeline: from dated contracts to reconciliation' 3
-$bw=134; $gap=13.6; $by=150; $bh=108
+# ---------------------------------------------------------------- 3 Work: code issues, roll experiment, pair choice
+$s=NewSlide 'Two weeks of work (2/2). Issues found in the supplied strategy code, and the roll experiment.' 'Code issues found and the roll experiment' 3
+$rows=@(
+ @('Finding','Evidence'),
+ @('Stale leg B','The native engine read a stale leg B in 100% of decisions (592/592 and 602/602). V1 synchronizes both legs.'),
+ @('Slippage not charged','Configured slippage 0.003 never enters the fee model; charging it lowers V1 further.'),
+ @('P&L taken from equity','Trade statistics come from equity at signal dates, not from entry and exit fills.'),
+ @('Roll-induced beta','CSC/ZO trade 2 used beta 18.3 after a ZO roll inside the fit window; a roll-consistent refit gives 6.4.'),
+ @('Capacity','The V1 CB entry needed 66 contracts on a 42-contract day. With a 1% volume cap every entry is cancelled.'),
+ @('Roll experiment','3 roll conventions {x} 2 pairs, rerun from scratch: all 6 lose money on both accounting bases. Independent review: bounded PASS.')
+)
+[void](Table $s $rows @(190,682) 44 122 300 12.5)
+[void](Txt $s 'Paper candidate: CB/CSC, for its stable traded beta (0.6468), a shared CME session and a real dairy link.' 44 438 872 40 14 $navy $true)
+Footer $s 'Sources: doc/replication/meeting_20261106_cb_csc_zo.md, roll_v2_results.md, roll_v2_review.md, beta_stability.md, v1_audit_runs.md; doc/paper/audit_and_candidate.md.'
+
+# ---------------------------------------------------------------- 4 Paper pipeline
+$s=NewSlide 'Signal on source close D, ticket on run date D+1. Orders go only to the IBKR Paper account.' 'The paper pipeline' 4
+$bw=134; $gap=13.6; $by=124; $bh=96
 $steps=@(
- @('Databento dated contracts','Top-up + ingest scripts; Pu enters the API key',$false),
- @('Daily signal','daily_signal.py: main, shadow and D1 logs',$true),
- @('Ticket','order_ticket.csv: dated contract, side, qty, reference close',$true),
- @('IBKR Paper order','Pu enters it in TWS; Order Ref = ticket_id',$false),
- @('Fills','Pu exports Flex / TWS; ibkr_mapping.py maps them',$false),
+ @('Databento dated contracts','Top-up + ingest; Pu enters the API key',$false),
+ @('Daily signal','daily_signal.py: main, shadow and D1 books',$true),
+ @('Ticket','order_ticket.csv: dated contract, side, qty, limit',$true),
+ @('IBKR Paper order','ib_paper_trader.py after Pu''s review, or by hand in TWS',$false),
+ @('Fills and export','ib_paper_trader.py export; Flex / TWS',$true),
  @('Reconciliation','reconcile_ibkr.py: positions, P&L, equity, deviations',$true)
 )
 for($i=0;$i -lt $steps.Count;$i++){
@@ -149,103 +160,71 @@ for($i=0;$i -lt $steps.Count;$i++){
  [void](Box $s $steps[$i][0] $steps[$i][1] $x $by $bw $bh $steps[$i][2])
  if($i -lt $steps.Count-1){ Arrow $s ($x+$bw+1) ($by+$bh/2) ($x+$bw+$gap-1) }
 }
-$lg=$s.Shapes.AddShape(5,44,282,22,14); $lg.Fill.ForeColor.RGB=$autoFill; $lg.Line.ForeColor.RGB=$autoLine
-[void](Txt $s 'Automated: scripted and tested offline (run by hand once a day)' 72 282 380 16 12 $ink $false)
-$lg=$s.Shapes.AddShape(5,470,282,22,14); $lg.Fill.ForeColor.RGB=$manFill; $lg.Line.ForeColor.RGB=$manLine; $lg.Line.DashStyle=4
-[void](Txt $s 'Manual: done by Pu (key entry, order entry, exports)' 498 282 418 16 12 $ink $false)
-$rows=@(
- @('Book','Traded in IBKR Paper?','Purpose'),
- @('Main (V1 rules, Johansen gate on)','Yes, when it signals','The strategy under test; rarely signals'),
- @('Shadow (Johansen gate off)','No; hypothetical fills','Pre-registered window 2026-11-30..2027-02-26'),
- @('D1 (diagnostic version)','Yes','Exercises the full order and fill path while main is silent')
-)
-[void](Table $s $rows @(290,240,342) 44 318 150 12.5)
-Footer $s ($D1+' Sources: doc/paper/ibkr_runbook.md, daily_signal_validation.md, diagnostic_d1_preregistration.md.')
-
-# ---------------------------------------------------------------- 4 Fixes
-$s=NewSlide 'Check matrix from the readiness audit: what the manual paper path already does vs the protected automated live path.' 'Fixes carried into the paper path, and what is pending' 4
-$rows=@(
- @('Backtest finding','Manual paper path today','Automated live path (protected code)'),
- @('Two-leg alignment','Carried: equal source dates only','Close definition unverified (IB last trade vs Databento close)'),
- @('Signal {->} order timing','Carried: ticket D+1, order near next paired close','Pending #8: live fills intraday D+1 via TWAP'),
- @('Dated contract, raw-price sizing','Carried: ticket names the dated contract; 1{--}2 CB, 1{--}8 CSC','Critical, pending #1, #2: no expiry; size scales with adj. factor'),
- @('Multipliers 200 / 20000','Carried in the paper config','Pending #7: no CB/CSC entry in live config'),
- @('Position on fill, not on submit','Carried: ledger updates only from executions','Critical, pending #3: position = intent'),
- @('Partial / reject / one-leg fills','Carried: flagged by reconciliation','Pending #5: a naked leg is not detected'),
- @('Rolls and intraday stop','Carried: roll the actual held quantities','Critical, pending #4, #6: raw vs adjusted stop z'),
- @('Commission and slippage','Broker commission from Flex; 1 tick/side for shadow','Pending #3: no fill or commission handling')
-)
-[void](Table $s $rows @(220,320,332) 44 122 300 11.5)
-[void](Txt $s 'The 8 protected live-path changes (audit section 3) are NOT implemented and await Pu''s approval. Until then the paper test stays manual.' 44 438 872 40 14 $navy $true)
-Footer $s 'Source: doc/paper/audit_and_candidate.md section 2 (check matrix) and section 3 (change list, items #1{--}#8). Live path = src/runners/future, src/strategies/live/future, src/brokers/ib.'
-
-# ---------------------------------------------------------------- 5 Validation
-$s=NewSlide 'Offline checks use historical replay and synthetic IBKR exports; the last data row is the live 2026-11-25 top-up. No live IBKR fills were used.' 'Validation before the first order' 5
+$lg=$s.Shapes.AddShape(5,44,232,22,14); $lg.Fill.ForeColor.RGB=$autoFill; $lg.Line.ForeColor.RGB=$autoLine
+[void](Txt $s 'Scripted and tested offline' 72 232 380 16 12 $ink $false)
+$lg=$s.Shapes.AddShape(5,470,232,22,14); $lg.Fill.ForeColor.RGB=$manFill; $lg.Line.ForeColor.RGB=$manLine; $lg.Line.DashStyle=4
+[void](Txt $s 'Needs Pu (API key, order review and confirmation)' 498 232 418 16 12 $ink $false)
 $rows=@(
  @('Check','Result'),
- @('Daily signal replay','1,188/1,188 paired strategy actions matched (CBCSC 592/592, CSCZO 596/596), including all 6 actionable signal dates and directions. z and beta 1,188/1,188 within 1e-9 relative on archived control levels.'),
- @('Ticket keys vs roll-v2','11/18 causal ticket keys matched; the 7 differences come from 4 documented execution-close roll dates. Strict replay exits 1 by design.'),
- @('Reconciliation','6/6 fixture cases pass: exact match, partial fill, rejected orders, one-leg fill, $330 price slippage, TEST- round trip ({-}$9 broker equity, $0 strategy equity). $9,739,954 three-way equity match within $0.01.'),
- @('Top-up seam','Holdout restored 359 rows (CB 133, CSC 173, ZO 53) to the 86,060-row archive; eligible bars unchanged and all 6 continuous series byte-identical.'),
- @('Live top-up (2026-11-25)','Databento 2026-04-10 to 2026-11-24 (end-exclusive 2026-11-25). 2026-04-10 overlap rows all matched (CB 13, CSC 12, ZO 3). Appended CB 1686, CSC 1932, ZO 459; 90,137 combined eligible rows. Continuous series rebuilt with 200-bar warm-up. Quoted cost {~}$0.05 for 6 requests; actual charge unverified.'),
- @('Tests','16 passed (8 daily signal + 2 top-up + 6 reconciliation).')
+ @('Signal replay','1,188/1,188 paired strategy actions matched (CBCSC 592/592, CSCZO 596/596), including all 6 actionable signal dates.'),
+ @('Reconciliation tests','Exact match, partial fill, rejected orders, one-leg fill, price slippage and TEST- round trip; $9,739,954 three-way equity match within $0.01.'),
+ @('Paper-only safety','The order script refuses live ports (only 7497 / 4002), requires a single paper (DU) account, previews orders and needs a typed yes.'),
+ @('Tests','38 passed (tests/paper, offline, 2026-11-27).')
 )
-[void](Table $s $rows @(170,702) 44 122 350 11.5)
-Footer $s 'Sources: doc/paper/daily_signal_validation.md, reconciliation_validation.md, databento_topup.md, deliverables_20261125.md section 2. Command: python -m pytest -v tests/paper.'
+[void](Table $s $rows @(170,702) 44 262 210 12)
+Footer $s ($D1+' Sources: daily_signal_validation.md, reconciliation_validation.md, ib_paper_trader.md.')
 
-# ---------------------------------------------------------------- 6 Live status
-$s=NewSlide 'One row per run date. z uses source close D{-}1. Main is traded when it signals; shadow is logged only; D1 is traded.' 'Live status: daily signal log' 6
+# ---------------------------------------------------------------- 5 Live
+$s=NewSlide 'D1 diagnostic orders on IBKR Paper, 2026-11-25 (times ET). The market is closed until Mon 2026-11-30.' 'Paper trading is live' 5
 $rows=@(
- @('Run date','z','Main action (block reason)','Shadow state','D1 tickets / orders / fills'),
- @('2026-11-25','{-}2.541648','none (no_crossover; Johansen fails)','holding +1 CBF7 / {-}2 CSCF7','Tickets: DIAG-20261125-CBCSC-A-CBF7 BUY 1 LMT 135.0; DIAG-20261125-CBCSC-B-CSCF7 SELL 2 LMT 1.558. Orders: [TBD]. Fills: [TBD].'),
- @('[TBD]','[TBD]','[TBD]','[TBD]','[TBD]'),
- @('[TBD]','[TBD]','[TBD]','[TBD]','[TBD]'),
- @('[TBD]','[TBD]','[TBD]','[TBD]','[TBD]')
+ @('Leg','Order','What happened','Status'),
+ @('CSCF7 SELL 2','LMT 1.558, GTC','Filled 1 @ 1.583 at 13:38:23 and 1 @ 1.582 at 13:40:00; commission $2.96 each','Filled'),
+ @('CBF7 BUY 1','LMT 135.000, GTC','Rested about 20 min to the close unfilled (last quote bid 134.750 / ask 137.200)','Not filled'),
+ @('CBF7 BUY 1 (requote)','LMT 135.975 (mid), GTC','One permitted requote under pre-registered Amendment 1, placed after the close','Open')
 )
-[void](Table $s $rows @(86,86,190,150,360) 44 126 270 12)
-[void](Txt $s 'Run 2026-11-25 decided on source close 2026-11-24 (beta 2.227659). D1 entered the existing shadow position late, at the current market, by limit order at the last Databento close.' 44 410 872 40 13 $ink $false)
-Footer $s ($D1+' Source: diagnostic_d1_preregistration.md; signal_log.csv / order_ticket.csv.')
+[void](Table $s $rows @(150,160,432,130) 44 122 200 12.5)
+[void](Txt $s 'API export, 2026-11-27' 44 338 872 22 16 $navy $true)
+[void](Txt $s ('Position CSCF7 {-}2 (avg cost 31647.04); NAV 999,849.31. CB contract: multiplier 20000 with price magnifier 100, which confirms CB prices are displayed in cents. ' +
+ 'D1 is short 2 CSCF7 without its CB leg until the CB order fills or D1 is flattened on 2026-11-30.') 44 364 872 64 14 $ink $false)
+Footer $s ($D1+' Source: doc/paper/diagnostic_d1_preregistration.md (Amendment 1); ibkr export 2026-11-27.')
 
-# ---------------------------------------------------------------- 7 IBKR evidence
-$s=NewSlide 'Checks from the IBKR runbook. Account identifiers are not shown.' 'IBKR Paper evidence' 7
-$rows=@(
- @('Check','Expected','Observed'),
- @('Paper mode','Paper Trading title bar; paper account prefix; separate paper login','[TBD]'),
- @('CB contract spec','Multiplier 20000 with price shown in cents (price magnifier), i.e. $200 per 1 cent/lb quoted','[TBD]'),
- @('CSC contract spec','Multiplier 20000, quoted in USD/lb; tick 0.001 = $20','[TBD]'),
- @('TEST round trip','1 lot open and close, Order Ref TEST-; USD commission; back to flat; zero strategy-equity impact','[TBD]'),
- @('First reconciliation','reconcile_ibkr.py on the first D1 fill day: positions, P&L, equity and deviations','[TBD]')
-)
-[void](Table $s $rows @(170,402,300) 44 126 300 13)
-Footer $s ('Source: doc/paper/ibkr_runbook.md sections 1{--}3 and 6. '+$D1)
+# ---------------------------------------------------------------- 6 Reconciliation placeholder
+$s=NewSlide 'D1 book vs IBKR Paper: positions, fills, commissions, P&L and deviations.' 'First reconciliation' 6
+$ph=$s.Shapes.AddShape(1,44,126,872,330)
+$ph.Name='ReconciliationPlaceholder'
+$ph.Fill.Solid(); $ph.Fill.ForeColor.RGB=$light; $ph.Line.ForeColor.RGB=$tbdColor; $ph.Line.DashStyle=4; $ph.Line.Weight=1.5
+$tf=$ph.TextFrame; $tf.WordWrap=-1; $tf.AutoSize=0; $tf.VerticalAnchor=3
+$tr=$tf.TextRange; $tr.Text='[TBD-reconciliation] Reconciliation table from reconcile_ibkr.py goes here'; $tr.Font.Name='Calibri'; $tr.Font.Size=20; $tr.ParagraphFormat.Alignment=2
+MarkTbd $tr
+Footer $s ($D1+' Source: scripts/paper/reconcile_ibkr.py on the 2026-11-27 API export.')
 
-# ---------------------------------------------------------------- 8 Execution reality
-$s=NewSlide 'CB is thin. Quoted spreads and volume are far from the backtest cost assumption.' 'Execution reality' 8
+# ---------------------------------------------------------------- 7 Revealed
+$s=NewSlide 'Two trading sessions of evidence. These are execution facts, not performance results.' 'What paper trading revealed that the backtest could not' 7
 $rows=@(
- @('Item','Observed / assumed','In USD per CB contract'),
- @('CB Jan''27 (CBF7) indicative after-hours quote','Bid 134.750 / ask 137.200 cents/lb (2.45 cents wide)','{~}$490 (2.45 {x} $200)'),
- @('CBF7 Databento, 2026-11-24','Close 135.0; volume 25 contracts','{--}'),
- @('Backtest commission','$2 per contract per side; slippage not charged','$2 per side'),
- @('Pre-registered shadow slippage','1 tick per side (CB 0.025)','$5 per side')
+ @('Item','Backtest assumption','IBKR Paper observation'),
+ @('CB spread cost','$2 per contract per side; slippage not charged','Bid 134.750 / ask 137.200: 2.45 cents, about $490 per CB contract (2.45 {x} $200)'),
+ @('Commission','$2 per contract per side','$2.96 per CSC contract'),
+ @('Two-leg fills','Both legs fill together at the next paired close','CSC filled at 13:38{--}13:40; CB did not fill. D1 carries a one-leg position'),
+ @('Liquidity','No volume limit in V1','CBF7 traded 25 contracts on 2026-11-24'),
+ @('Requote rule','Not modelled','First-session requote was too hasty (CB rested about 20 min). Amended before the next session')
 )
-[void](Table $s $rows @(250,380,242) 44 126 200 14)
-[void](Txt $s 'What this means' 44 344 872 22 16 $navy $true)
-[void](Txt $s ('One CB spread width (indicative after-hours quote) is about 245 times the $2 per side assumed in the backtest. 25 contracts traded is below the evaluation-window median of 38.5. ' +
- 'Paper fills in a thin market may be optimistic, so the forward test reports fills against the reference close, the quoted spread and the actual commission.') 44 370 872 72 14 $ink $false)
-Footer $s 'Quote: CB Jan''27 @CME, IBKR TWS Paper order-entry screen, about 15:30 ET 2026-11-25, after the CME dairy session close (indicative after-hours quote). Close and volume: Databento bars; doc/paper/audit_and_candidate.md section 1 (median 38.5) and section 2 (A07 costs); roll_v2_results.md ($2/contract/side).'
+[void](Table $s $rows @(170,300,402) 44 122 300 13)
+[void](Txt $s 'The forward test now reports fills against the reference close, the quoted spread and the actual commission.' 44 440 872 30 14 $navy $true)
+Footer $s ($D1+' Sources: diagnostic_d1_preregistration.md; roll_v2_results.md ($2/contract/side).')
 
-# ---------------------------------------------------------------- 9 Next two weeks
-$s=NewSlide 'Plan to 2026-12-11. No performance claims at the interim read.' 'Next two weeks' 9
+# ---------------------------------------------------------------- 8 Next steps
+$s=NewSlide 'Main version: no signal so far (run 2026-11-25: z {-}2.54, Johansen fails, no new crossover).' 'Next steps' 8
 $rows=@(
- @('Item','Plan'),
- @('Daily run','Top-up data, run main / shadow / D1 signals, place tickets in IBKR Paper, export fills, reconcile.'),
- @('Shadow window','Starts on run date 2026-11-30 (to 2027-02-26, untraded). Interim count-only read 2026-12-11; no decision then.'),
- @('D1 (diagnostic version)','Johansen gate relaxed, late entry, pre-registered 2026-11-25 15:40 ET. Descriptive only: fills, slippage, fees, reconciliation deviations.'),
- @('Approval needed','Pu''s decision on the 8 protected live-path changes before any automation. Until then: manual orders.'),
- @('PDF report','Written status report with the reconciliation results: [TBD date].')
+ @('When','Step'),
+ @('Mon 2026-11-30','CB fill or flatten per Amendment 1: if the requoted CB order is unfilled at that session''s close, cancel it and buy back 2 CSCF7 at mid (D1 flat). Shadow window starts (to 2027-02-26, untraded).'),
+ @('About Wed 2026-12-02','D1 reaches its 40-day time exit (shadow entry 2026-10-23).'),
+ @('Every trading day','Run main, shadow and D1 signals; export from IBKR Paper; reconcile.'),
+ @('Next two weeks','Place orders with the paper trader script (paper-only). Protected live-path changes still await Pu''s approval.'),
+ @('2026-12-11','Interim shadow read: counts only, no decision.'),
+ @('PDF report','[TBD-Pu]')
 )
-[void](Table $s $rows @(200,672) 44 126 290 14)
-Footer $s 'Sources: doc/paper/audit_and_candidate.md section 4 (shadow pre-registration); diagnostic_d1_preregistration.md.'
+[void](Table $s $rows @(170,702) 44 122 330 13)
+Footer $s ($D1+' Sources: diagnostic_d1_preregistration.md; audit_and_candidate.md section 4.')
 
 # ---------------------------------------------------------------- save, render, QA
 $pres.SaveAs($final,24)
