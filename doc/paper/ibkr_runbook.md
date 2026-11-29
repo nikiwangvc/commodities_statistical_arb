@@ -81,7 +81,7 @@ $py = 'C:\Users\25408\miniconda3\envs\statarb\python.exe'
 & $py -B scripts/paper/ingest_topup.py
 ```
 
-4. Inspect outputs under `C:\CU\IEOR 4511\pdf14_collection_work\`:
+4. Inspect outputs under `C:\CU\IEOR 4511\pdf14_collection_work`:
    - `continuous_latest\manifest.json`: verify April 10 overlap rows (archive expects `CB` `13`, `CSC` `12`, `ZO` `3`), `appended_rows`, `rejections`, `last_eligible_date`, and hashes (`doc/paper/databento_topup.md`).
    - `continuous_latest\build_report.json`: review series end dates, held-contract gaps, multiplier warnings, and roll checks.
    - Combined bars output: `C:\CU\IEOR 4511\pdf14_collection_work\data\dated_contracts\eligible_dated_contract_bars_through_latest.csv.gz`.
@@ -128,6 +128,10 @@ Pass multiple incremental files as a PowerShell array. Perform the Databento top
 With `-IbkrDir`, provide separate `main/` and `diag_d1/` inputs under that directory. Each holds the book's raw Flex trades, positions, NAV and broker orders using the names in section 5, plus optional TWS trades and contract map. Include `starting_positions.csv`, `context.json`, `marks.csv`, `replay/` and any flat-day `position_dates.csv` needed by section 6. For a multi-day period, include the corresponding period exports and cumulative `signal_log.csv` and `order_ticket.csv` for each book. Include prior GTC ticket rows when reconciling later fills. Otherwise the runner uses today's generated signals and tickets. Scope execution and position records to the corresponding book and verify that NAV evidence covers the same period. The summary reports each book's deviation count or reconciliation error. D1's order reconciliation benchmarks slippage against the original ticket reference close.
 
 ### (d) Place main tickets in Paper
+
+For Monday's D1 decision, use the [November 30 checklist](monday_20261130_checklist.md). The pre-open runner resolves the active Databento file through the top-up manifest. Record `DIAG-20261125-CBCSC-FLAT-CSCF7,BUY,2,<broker status>` in the D1 pending-orders snapshot after the close and refresh positions from the broker. A filled FLAT row requires a verified flat position snapshot. Retain that day's snapshots with the audit and use current orders and positions on later dates.
+
+The checklist's Amendment 1 reconciliation can run directly on the single-session API export. For the full replay and P&L workflow, stage the cumulative D1 evidence described below and run `run_daily.ps1 -RunDate 2026-11-30 -IbkrDir <input-root> -ReconcileOnly diag_d1`. The runner includes the recorded FLAT ticket with the staged D1 tickets and leaves the pre-open signal files intact.
 
 The optional API placement workflow uses the standalone trader's `place --yes` command and an interactive confirmation. Keep any future `-Place` switch opt-in. The current `run_daily.ps1` produces tickets and reconciles evidence. See the [paper API operator guide](ib_paper_trader.md).
 

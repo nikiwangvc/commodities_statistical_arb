@@ -17,6 +17,7 @@ import pandas as pd
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from scripts.paper.diagnostic_flatten import FLAT_QTY, FLAT_REF, FLAT_SYMBOL
 from src.strategies.base.config import WFAStrategyConfig
 from src.strategies.base.estimation import EstimationMixin
 from src.strategies.base.lifecycle import LifecycleMixin
@@ -505,25 +506,44 @@ def read_positions(path, as_of):
     return result
 
 
-def read_pending_orders(path, prefix):
+TERMINAL_ORDER_STATUSES = {"filled", "cancelled", "canceled", "apicancelled", "rejected", "expired"}
+
+
+def order_statuses(path, prefix):
     with path.open(encoding="utf-8-sig", newline="") as source:
         reader = csv.DictReader(source)
         if not {"ticket_id", "side", "qty", "status"} <= set(reader.fieldnames or []):
             raise ValueError("pending_orders.csv needs ticket_id, side, qty, status")
-        seen = set()
-        active = False
+        statuses = {}
         for row in reader:
             ticket = row["ticket_id"].strip()
             status = row["status"].strip().lower()
-            if (not ticket.startswith(prefix) or ticket in seen or not status
+            if (not ticket.startswith(prefix) or ticket in statuses or not status
                     or row["side"].strip().upper() not in {"BUY", "SELL"}
                     or int(row["qty"]) <= 0):
                 raise ValueError(f"Invalid or duplicate pending order {ticket}")
-            seen.add(ticket)
-            active |= status not in {
-                "filled", "cancelled", "canceled", "apicancelled", "rejected", "expired",
-            }
-        return active
+            if ticket == FLAT_REF and (row["side"].strip().upper(), int(row["qty"])) != ("BUY", FLAT_QTY):
+                raise ValueError(f"Expected BUY {FLAT_QTY} for {FLAT_REF}")
+            statuses[ticket] = status
+        return statuses
+
+
+def read_pending_orders(path, prefix):
+    return any(status not in TERMINAL_ORDER_STATUSES for status in order_statuses(path, prefix).values())
+
+
+def apply_amendment_flatten(replay, result, actual, status):
+    if status is None:
+        return False
+    if status == "filled":
+        if actual:
+            raise ValueError(f"Filled {FLAT_REF} contradicts the D1 position snapshot")
+        replay.suppress(result, actual, "amendment_1_flatten_filled")
+        return True
+    if not set(actual) <= {FLAT_SYMBOL} or not -FLAT_QTY <= actual.get(FLAT_SYMBOL, 0) <= 0:
+        raise ValueError(f"{FLAT_REF} contradicts the D1 position snapshot")
+    replay.suppress(result, actual, "amendment_1_flatten_unconfirmed")
+    return True
 
 
 def ticket_rows(result, pair, cfg=None):
@@ -608,7 +628,9 @@ def main(argv=None):
         unknown = actual.keys() - set().union(*(series.last_marks for series in replay.series.values()))
         if diagnostic and unknown:
             parser.error(f"D1 positions contain unknown contracts: {', '.join(sorted(unknown))}")
-        pending = args.pending_orders and read_pending_orders(args.pending_orders, cfg.get("ticket_prefix", "P-"))
+        statuses = (order_statuses(args.pending_orders, cfg.get("ticket_prefix", "P-"))
+                    if args.pending_orders else {})
+        pending = any(status not in TERMINAL_ORDER_STATUSES for status in statuses.values())
         if diagnostic:
             main_has_priority = False
             if args.main_signal:
@@ -620,7 +642,9 @@ def main(argv=None):
                     int(signal[f"{state}_qty_{leg}"]) for state in ("target", "current") for leg in ("a", "b")
                 )
                 main_has_priority |= signal["block_reason"] == "pending_orders"
-            replay.reconcile_diagnostic(result, actual, main_has_priority)
+            amendment = apply_amendment_flatten(replay, result, actual, statuses.get(FLAT_REF))
+            if not amendment:
+                replay.reconcile_diagnostic(result, actual, main_has_priority)
         else:
             target = replay.positions_after(result.expected, replay.pending)
             result.row["main_has_priority"] = bool(actual or result.expected or target or pending)
@@ -635,7 +659,7 @@ def main(argv=None):
                 result.orders = replay.entry_orders(target)
             else:
                 replay.reconcile(result, actual)
-        if pending:
+        if pending and not (diagnostic and amendment):
             replay.suppress(result, actual, "pending_orders", preserve_target=True)
         diagnostic_open = args.diagnostic_positions and read_positions(args.diagnostic_positions, args.as_of)
         diagnostic_pending = (args.diagnostic_pending_orders

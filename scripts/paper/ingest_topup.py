@@ -1,8 +1,11 @@
 """Verify a downloaded top-up, append eligible bars, and rebuild continuous series offline."""
 import argparse
+from contextlib import contextmanager
+from datetime import date
 import importlib.util
 import json
 import os
+import shutil
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -10,10 +13,12 @@ from tempfile import TemporaryDirectory
 import numpy as np
 import pandas as pd
 
-from databento_topup import BASE, END, EXECUTION, ROOTS, START, read, validate
+if __package__:
+    from . import databento_topup as topup
+else:
+    import databento_topup as topup
 
-DATED = Path("data/dated_contracts/eligible_dated_contract_bars.csv.gz")
-LATEST = DATED.with_name("eligible_dated_contract_bars_through_latest.csv.gz")
+DATED, LATEST = topup.DATED, topup.LATEST
 INDEX = Path("inventory/databento_dataset_index.csv")
 BUILDER = Path(__file__).resolve().parents[2] / "src/data_prep/build_continuous_databento.py"
 HOLIDAYS = ["2026-04-03", "2026-05-25", "2026-06-19", "2026-07-03", "2026-09-07"]
@@ -89,14 +94,14 @@ def eligible(root, bars, histories, daily_path, legacy):
     return good, audit
 
 
-def append_checked(root, old, new, start, end):
-    old = old.copy()
-    old[KEY[1]] = utc(old[KEY[1]])
+def append_checked(root, old, new, start, end, closed_dates=()):
+    old = old.assign(**{KEY[1]: utc(old[KEY[1]])})
+    new = new.assign(**{KEY[1]: utc(new[KEY[1]])})
     lo, hi = pd.Timestamp(start, tz="UTC"), pd.Timestamp(end, tz="UTC")
     if new.empty or not new[KEY[1]].between(lo, hi, inclusive="left").all():
         raise ValueError(f"{root}: empty top-up or bars outside request")
     seam = old[KEY[1]].max()
-    if seam < lo or seam >= hi:
+    if pd.isna(seam) or seam < lo or seam >= hi:
         raise ValueError(f"{root}: base does not overlap top-up at seam")
     compare = ["publisher_id", *OHLC, "volume", *DEFINITION[:-1], "delivery_month"]
     a = old[old[KEY[1]].ge(lo)].set_index(KEY)[compare].sort_index()
@@ -109,7 +114,7 @@ def append_checked(root, old, new, start, end):
     except AssertionError as exc:
         raise ValueError(f"{root}: overlap differs\n{exc}") from exc
 
-    expected = pd.bdate_range(lo, hi, inclusive="left").difference(pd.to_datetime(HOLIDAYS, utc=True))
+    expected = pd.bdate_range(lo, hi, inclusive="left").difference(pd.to_datetime([*HOLIDAYS, *closed_dates], utc=True))
     missing = expected.difference(pd.DatetimeIndex(new[KEY[1]].unique()))
     if len(missing):
         raise ValueError(f"{root}: missing product weekdays {missing.strftime('%Y-%m-%d').tolist()}")
@@ -128,7 +133,23 @@ def verified(receipt, base, sha):
     return receipt["path"], frame
 
 
-def ingest(base, execution, start=START, end=END):
+@contextmanager
+def publication_lock(base):
+    lock = base / topup.POINTER.with_suffix(".lock")
+    with lock.open("x", encoding="utf-8"):
+        pass
+    try:
+        yield
+    finally:
+        lock.unlink()
+
+
+def ingest(base, execution, start, end, roots=topup.ROOTS, closed_dates=()):
+    with publication_lock(base):
+        return publish(base, execution, start, end, roots, closed_dates)
+
+
+def publish(base, execution, start, end, roots, closed_dates):
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(base))
     from download_databento_plan import artifacts, cached, sha
@@ -136,26 +157,45 @@ def ingest(base, execution, start=START, end=END):
 
     legacy = module("legacy_dated", base / "build_dated_contract_dataset.py")
     builder = module("continuous_builder", BUILDER)
-    plan = read(execution)
+    plan = topup.read(execution)
     quote = Path(plan["source_quote"])
-    if sha(quote) != plan["source_quote_sha256"] or read(quote)["tasks"] != plan["tasks"]:
+    if sha(quote) != plan["source_quote_sha256"] or topup.read(quote)["tasks"] != plan["tasks"]:
         raise ValueError("Execution and reviewed quote disagree")
-    validate(plan["tasks"], start, end)
-    if (base / LATEST).exists() or (base / "continuous_latest").exists():
-        raise FileExistsError("Latest output already exists")
+    topup.validate(plan["tasks"], start, end, roots)
+    tag = topup.scope_tag(start, end, roots)
+    dated = DATED.with_name(f"eligible_dated_contract_bars_through_{tag}.csv.gz")
+    continuous = Path(f"continuous_{tag}")
+    if (base / dated).exists() or (base / continuous).exists():
+        raise FileExistsError(f"Top-up output already exists for {tag}")
+    source = topup.current_bars(base)
+    legacy_manifest = base / "continuous_latest/manifest.json"
+    prior = topup.read(base / topup.POINTER) if (base / topup.POINTER).exists() else {}
+    histories_by_root = prior.get("definition_sources", {})
+    if not prior and source.name == LATEST.name and legacy_manifest.exists():
+        for rel in topup.read(legacy_manifest)["input_sha256"]:
+            path = Path(rel)
+            if path.name.startswith("definition_") and path.name.endswith(".csv.gz"):
+                histories_by_root.setdefault(path.parent.name, []).append(rel)
     index = csv(base / INDEX).set_index("databento_root")
-    old = csv(base / DATED)
-    inputs = {str(p): sha(base / p) for p in (DATED, INDEX, Path("dataset_description.json"))}
+    old = csv(source)
+    inputs = {str(p): sha(base / p) for p in (source.relative_to(base), INDEX, Path("dataset_description.json"))}
+    all_roots = set(builder.SYMS) | set(roots)
+    for root in all_roots:
+        historical = index.loc[root, "raw_definition_path"]
+        histories_by_root[root] = list(dict.fromkeys([historical, *histories_by_root.get(root, [])]))
     inputs[str(execution)] = sha(execution)
     inputs[str(quote)] = sha(quote)
-    report = {"start": start, "end_exclusive": end, "input_sha256": inputs, "products": {}}
+    report = {"start": start, "end_exclusive": end, "input_sha256": inputs, "products": {},
+              "closed_dates": list(closed_dates)}
+    pointer = {"dated_bars": dated.as_posix(), "continuous": continuous.as_posix(),
+               "definition_sources": histories_by_root}
     added = []
     with TemporaryDirectory(prefix="databento_topup_", dir=base) as temporary:
         stage = Path(temporary)
         (stage / DATED.parent).mkdir(parents=True)
         (stage / INDEX.parent).mkdir()
         (stage / "dataset_description.json").write_bytes((base / "dataset_description.json").read_bytes())
-        for root in ROOTS:
+        for root in sorted(all_roots):
             frames = {}
             for task in (t for t in plan["tasks"] if t["root"] == root):
                 paths = artifacts(task)
@@ -170,21 +210,28 @@ def ingest(base, execution, start=START, end=END):
                 inputs[path] = receipt["sha256_compressed"]
                 inputs[paths["receipt"].relative_to(base).as_posix()] = sha(paths["receipt"])
                 frames[task["request"]["schema"]] = path, frame
-            historic = index.loc[root, "raw_definition_path"]
-            historic_file = base / historic
-            historic_receipt_path = historic_file.with_name(historic_file.name.removesuffix(".csv.gz") + ".receipt.json")
-            historic_receipt = read(historic_receipt_path)
-            old_path, old_defs = verified(historic_receipt, base, sha)
-            if old_path != historic:
-                raise ValueError(f"{root}: historical definition path disagrees with index")
-            inputs[historic] = historic_receipt["sha256_compressed"]
-            inputs[historic_receipt_path.relative_to(base).as_posix()] = sha(historic_receipt_path)
-            histories = [(historic, old_defs), frames["definition"]]
-            daily_path, daily = frames["ohlcv-1d"]
-            good, audit = eligible(root, daily, histories, daily_path, legacy)
-            append, seam = append_checked(root, old[old.product_root.eq(root)], good, start, end)
-            added.append(append)
-            report["products"][root] = {**audit, **seam}
+            histories = []
+            for historic in histories_by_root[root]:
+                historic_file = base / historic
+                receipt_path = historic_file.with_name(
+                    historic_file.name.removesuffix(".csv.gz") + ".receipt.json")
+                receipt = topup.read(receipt_path)
+                old_path, old_defs = verified(receipt, base, sha)
+                if old_path != historic:
+                    raise ValueError(f"{root}: historical definition path disagrees with receipt")
+                inputs[historic] = receipt["sha256_compressed"]
+                inputs[receipt_path.relative_to(base).as_posix()] = sha(receipt_path)
+                histories.append((historic, old_defs))
+            if root in roots:
+                definition_path, _ = frames["definition"]
+                if definition_path not in histories_by_root[root]:
+                    histories.append(frames["definition"])
+                    histories_by_root[root].append(definition_path)
+                daily_path, daily = frames["ohlcv-1d"]
+                good, audit = eligible(root, daily, histories, daily_path, legacy)
+                append, seam = append_checked(root, old[old.product_root.eq(root)], good, start, end, closed_dates)
+                added.append(append)
+                report["products"][root] = {**audit, **seam}
             # Use both histories to support the continuous builder's earliest-observed chain.
             defs = f"inventory/{root}_combined_definitions.csv.gz"
             pd.concat([frame for _, frame in histories], ignore_index=True).to_csv(stage / defs, index=False)
@@ -192,30 +239,51 @@ def ingest(base, execution, start=START, end=END):
         combined = pd.concat([old, *[b[old.columns] for b in added]], ignore_index=True)
         combined.to_csv(stage / DATED, index=False, compression={"method": "gzip", "mtime": 0})
         index.to_csv(stage / INDEX)
-        run = stage / "continuous_latest"
+        run = stage / continuous
         builder.build(stage, run)
         # Keep the merged definition sources addressed by multipliers.csv with the build.
         (stage / "inventory").rename(run / "inventory")
         summary_path = run / "build_report.json"
-        summary = read(summary_path)
+        summary = topup.read(summary_path)
         summary["output_path"] = str(base / run.name)
         summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
         report["combined_rows"] = len(combined)
-        report["output_sha256"] = {LATEST.as_posix(): sha(stage / DATED)}
+        report["output_sha256"] = {dated.as_posix(): sha(stage / DATED)}
         report["output_sha256"].update({p.relative_to(stage).as_posix(): sha(p)
                                         for p in sorted(run.rglob("*")) if p.is_file()})
         (run / "manifest.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-        os.link(stage / DATED, base / LATEST)
+        pointer_tmp = stage / "latest.json"
+        topup.write_new(pointer_tmp, pointer)
+        os.link(stage / DATED, base / dated)
         try:
-            run.rename(base / run.name)
+            run.rename(base / continuous)
         except OSError:
-            (base / LATEST).unlink()
+            (base / dated).unlink()
             raise
-    print(f"Published {len(combined):,} eligible rows and {base / 'continuous_latest/manifest.json'}")
+        try:
+            pointer_tmp.replace(base / topup.POINTER)
+        except OSError:
+            shutil.move(base / continuous, run)
+            (base / dated).unlink()
+            raise
+    print(f"Published {len(combined):,} eligible rows and {base / continuous / 'manifest.json'}")
     return report
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
-    ingest(BASE, EXECUTION)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--current-bars", action="store_true", help="Print the active dated-bars path")
+    mode.add_argument("--last-date", action="store_true", help="Print the active dated-bars seam date")
+    topup.scope_args(parser)
+    parser.add_argument("--closed-date", type=date.fromisoformat, action="append", default=[],
+                        help="Verified closed weekday for all selected products; repeat as needed")
+    args = parser.parse_args()
+    if args.current_bars:
+        print(topup.current_bars(topup.BASE))
+    elif args.last_date:
+        print(topup.last_date(topup.current_bars(topup.BASE)))
+    else:
+        start, end, roots = topup.scope(args)
+        _, _, execution = topup.paths(topup.BASE, start, end, roots)
+        ingest(topup.BASE, execution, start, end, roots, [day.isoformat() for day in args.closed_date])

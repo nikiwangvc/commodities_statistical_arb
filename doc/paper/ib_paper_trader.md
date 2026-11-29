@@ -47,7 +47,13 @@ Copy-Item "$bookDir/signal_log.csv","$bookDir/order_ticket.csv" "$ibkrDir/diag_d
 ./scripts/paper/run_daily.ps1 -RunDate $runDate -IbkrDir $ibkrDir
 ```
 
-## November 25 mobile orders
+## November 30 Amendment 1
+
+Use the [Monday checklist](monday_20261130_checklist.md) for the close decision. The November 25 CB midpoint requote has already been used. If the same mapped CB order still has zero fills, use `flatten --preview`, then `flatten --yes` with client ID 0 and the run directory for D1. Type `yes` at the prompt after verifying the session. The command confirms CB cancellation and zero fills before sending a single BUY 2 CSCF7 LMT DAY at the live midpoint rounded to the 0.001 tick. A CB fill, a position other than short two CSCF7, an existing FLAT ticket, or a missing current quote stops the workflow. If cancellation succeeds and submission cannot be confirmed, use TWS and the audit with Pu to resolve the remaining short.
+
+`ibkr_paper.jsonl` records the quote, timestamps, cancel and submit results. `flatten_ticket.csv` preserves the midpoint and limit for reconciliation. Acknowledgement leaves the BUY order working until it fills or expires. Run the checklist's offline reconciliation against the closing export to verify quantities, executions and any residual CSC exposure.
+
+## November 25 mobile orders (historical procedure)
 
 The mobile orders lack Order Ref. At dispatch, CSC had filled 1 of 2 sell lots and CB had filled 0 of 1 buy lot. Confirm current quantities and obtain the permanent IDs in TWS or `broker_orders_raw.csv` from an initial export. Fill in the two values interactively. Use permanent IDs for manual orders, because binding can assign new API order IDs.
 

@@ -208,3 +208,26 @@ def test_diagnostic_gtc_suppresses_new_tickets(diagnostic_cli, tmp_path):
             assert list(csv.DictReader(source)) == []
         with (tmp_path / "signal_log.csv").open() as source:
             assert next(csv.DictReader(source))["block_reason"] == "pending_orders"
+
+
+
+def test_diagnostic_flatten_uses_confirmed_position(diagnostic_cli, tmp_path):
+    pending = tmp_path / "pending_orders.csv"
+    positions = tmp_path / "positions_input.csv"
+    command = [*diagnostic_cli, "--as-of", "2026-11-30", "--pending-orders", str(pending)]
+    for status, qty, reason in (
+        ("Submitted", -2, "amendment_1_flatten_unconfirmed"),
+        ("Cancelled", -1, "amendment_1_flatten_unconfirmed"),
+        ("Filled", 0, "amendment_1_flatten_filled"),
+    ):
+        positions.write_text("as_of,local_symbol,qty,avg_cost\n"
+                             + (f"2026-11-30,CSCF7,{qty},0\n" if qty else ""))
+        pending.write_text("ticket_id,side,qty,status\n"
+                           f"DIAG-20261125-CBCSC-FLAT-CSCF7,BUY,2,{status}\n")
+        main(command)
+        with (tmp_path / "signal_log.csv").open() as source:
+            row = next(csv.DictReader(source))
+        assert row["block_reason"] == reason
+        assert int(row["current_qty_b"]) == int(row["target_qty_b"]) == qty
+        with (tmp_path / "order_ticket.csv").open() as source:
+            assert list(csv.DictReader(source)) == []

@@ -4,6 +4,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
 from decimal import Decimal
 from io import StringIO
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace as NS
@@ -11,6 +12,7 @@ import unittest
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
+from scripts.paper import diagnostic_flatten
 from scripts.paper import ibkr_mapping as mapping
 from scripts.paper import ib_paper_trader as trader
 from scripts.paper import reconcile_ibkr as recon
@@ -129,7 +131,7 @@ class TraderTests(unittest.TestCase):
         mapping.write_csv(self.run_dir / "signal_log.csv", signal, [signal])
 
     def invoke(self, command, *args, answer="yes", code=0):
-        location = ("--run-dir", str(self.run_dir)) if command in {"export", "cancel"} else (
+        location = ("--run-dir", str(self.run_dir)) if command in {"export", "cancel", "flatten"} else (
             "--tickets", str(self.ticket_path))
         messages = StringIO()
         with redirect_stderr(messages), redirect_stdout(messages):
@@ -160,6 +162,97 @@ class TraderTests(unittest.TestCase):
         cols = "ticket_id ib_order_id perm_id".split()
         mapping.write_csv(path, cols, [dict(zip(cols, (ref, order_id, perm_id)))])
         return ("--manual-map", str(path))
+
+    def flatten_setup(self, *, filled=0):
+        trade = self.add_order(ref="", order_id=0, perm_id=trader.CB_PERM_ID, filled=filled)
+        self.ib.positions = [NS(contract=NS(localSymbol="CSCF7"), position=-2)]
+        return trade, self.manual_map(perm_id=trader.CB_PERM_ID)
+
+    def test_flatten_cancels_then_buys_two_at_rounded_mid(self):
+        target, args = self.flatten_setup()
+        output = self.invoke("flatten", "--preview", "--client-id", "0", *args)
+        self.assertIn("BUY 2 CSCF7 LMT 1.558 DAY", output)
+        self.assertEqual(self.ib.cancelled, [])
+        self.invoke("flatten", "--yes", "--client-id", "0", *args, answer="no", code=2)
+        self.assertEqual(self.ib.cancelled, [])
+        self.invoke("flatten", "--yes", "--client-id", "0", *args)
+        self.assertEqual(self.ib.cancelled, [target])
+        trade, = self.ib.submitted
+        self.assertEqual(trade.contract.localSymbol, "CSCF7")
+        self.assertEqual((trade.order.action, trade.order.totalQuantity, trade.order.lmtPrice,
+                          trade.order.tif, trade.order.orderRef),
+                         ("BUY", 2, 1.558, "DAY", trader.FLAT_REF))
+        log = [json.loads(line) for line in (self.run_dir / "ibkr_paper.jsonl").read_text().splitlines()]
+        quotes = [row for row in log if row["event"] == "flatten_quote"]
+        self.assertEqual(quotes[-1]["mid"], "1.5575")
+        self.assertTrue(quotes[-1]["time"])
+        self.assertLess([row["event"] for row in log].index("cancel_result"),
+                        [row["event"] for row in log].index("submit_intent"))
+        self.assertTrue((self.run_dir / trader.FLAT_TICKET).exists())
+
+    def test_flatten_reconciliation_confirms_broker_is_flat(self):
+        _, args = self.flatten_setup()
+        self.invoke("flatten", "--yes", "--client-id", "0", *args)
+        trade, = self.ib.submitted
+        self.ib.orders.remove(trade)
+        self.ib.completed.append(trade)
+        trade.orderStatus.status = "Filled"
+        trade.orderStatus.filled = 2
+        self.ib.executions.append(self.fill(trade.contract, ref=trader.FLAT_REF, perm_id=800,
+                                            order_id=100, qty=2, side="BOT", amount=1.558, fee=5.92))
+        self.ib.positions.clear()
+        with patch.object(trader, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = datetime(2026, 11, 30, 20, tzinfo=timezone.utc)
+            self.invoke("export", *args)
+        report = diagnostic_flatten.reconcile(self.run_dir)
+        self.assertEqual(report["outcome"], "spread position not established due to CB liquidity")
+        self.assertEqual(report["actual"], {"CBF7": 0, "CSCF7": 0})
+        self.assertFalse(report["issues"])
+
+    def test_flatten_refuses_full_or_partial_cb_fill(self):
+        for qty in (1, Decimal("0.5")):
+            with self.subTest(qty=qty):
+                self.ib.orders.clear()
+                _, args = self.flatten_setup(filled=qty)
+                output = self.invoke("flatten", "--yes", "--client-id", "0", *args, code=2)
+                self.assertIn("CB has a fill", output)
+                self.assertIn("ask Pu", output)
+                self.assertFalse(self.ib.cancelled or self.ib.submitted)
+
+    def test_flatten_refuses_cb_fill_during_cancel(self):
+        target, args = self.flatten_setup()
+        original = self.ib.cancelOrder
+
+        def race(order):
+            trade = original(order)
+            trade.orderStatus.filled = 1
+            return trade
+
+        self.ib.cancelOrder = race
+        self.assertIn("CB has a fill", self.invoke("flatten", "--yes", "--client-id", "0", *args, code=2))
+        self.assertEqual(self.ib.cancelled, [target])
+        self.assertFalse(self.ib.submitted)
+
+    def test_amendment_cb_cannot_be_requoted_again(self):
+        _, args = self.flatten_setup()
+        output = self.invoke("requote", "--ticket-id", REF, "--mid", "--yes", "--client-id", "0",
+                             *args, code=2)
+        self.assertIn("already used its one requote", output)
+        self.assertFalse(self.ib.cancelled or self.ib.submitted)
+
+    def test_flatten_refuses_already_flat(self):
+        _, args = self.flatten_setup()
+        self.ib.positions.clear()
+        self.assertIn("exactly -2", self.invoke("flatten", "--yes", "--client-id", "0", *args, code=2))
+        self.assertFalse(self.ib.cancelled or self.ib.submitted)
+
+    def test_flatten_refuses_existing_flat_order(self):
+        _, args = self.flatten_setup()
+        trade = self.add_order(ref=trader.FLAT_REF, csc=True)
+        self.ib.completed.append(trade)
+        self.ib.orders.remove(trade)
+        self.assertIn("already exists", self.invoke("flatten", "--yes", "--client-id", "0", *args, code=2))
+        self.assertFalse(self.ib.cancelled or self.ib.submitted)
 
     def test_refuses_live_ports_before_connect(self):
         for port in ("7496", "4001", "1234"):

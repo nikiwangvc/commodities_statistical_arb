@@ -1,6 +1,7 @@
 """Preview, submit, manage and export IBKR paper orders."""
 
 import argparse
+import csv
 from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -15,16 +16,18 @@ from zoneinfo import ZoneInfo
 
 if __package__:
     from .ib_paper_client import make_client
+    from .diagnostic_flatten import CB_REF, CB_PERM_ID, FLAT_REF, FLAT_TICKET, FLAT_QTY, FLAT_SYMBOL, RUN_DATE
     from . import ibkr_mapping as mapping
     from .reconcile_ibkr import TICKETS, read_csv
 else:
     from ib_paper_client import make_client
+    from diagnostic_flatten import CB_REF, CB_PERM_ID, FLAT_REF, FLAT_TICKET, FLAT_QTY, FLAT_SYMBOL, RUN_DATE
     import ibkr_mapping as mapping
     from reconcile_ibkr import TICKETS, read_csv
 
 CONFIG = Path(__file__).resolve().parents[2] / "src/config/paper"
 TERMINAL = {"Filled", "Cancelled", "ApiCancelled", "Inactive"}
-MUTATIONS = {"place", "cancel", "requote"}
+MUTATIONS = {"place", "cancel", "requote", "flatten"}
 ROOT = re.compile(r"(CB|CSC|ZO)[FGHJKMNQUVXZ]\d{1,4}")
 D = mapping.decimal
 STRATEGY_TICKS = {"CB": Decimal("0.025"), "CSC": Decimal("0.001"), "ZO": Decimal("0.25")}
@@ -194,10 +197,11 @@ class Session:
         if (D(details.contract.multiplier) != ticket["point_value"] * ticket["magnifier"]
                 or D(details.priceMagnifier) != ticket["magnifier"] or not tick):
             raise ValueError(f"{symbol}: inconsistent multiplier, price magnifier or tick")
-        quote = self.quote(contract)
-        bid, ask, last = quote
+        bid, ask, last = self.quote(contract, live=ticket.get("at_mid", False))
         mid = (bid + ask) / 2 if bid and ask and bid <= ask else None
         reference = mid or last
+        if ticket.get("at_mid") and mid is None:
+            raise ValueError(f"{symbol}: flatten requires a current two-sided quote")
         if not reference:
             raise ValueError(f"{symbol}: no usable snapshot mid or last")
         # A magnifier alone does not identify the wire price unit. Compare the
@@ -205,6 +209,8 @@ class Session:
         scale = ticket["strategy_tick"] / tick
         if scale not in {1, ticket["magnifier"]}:
             raise ValueError(f"{symbol}: API tick does not match a supported quote unit")
+        if ticket.get("at_mid"):
+            return contract, tick, tick_round(mid, tick), bid, ask, last, mid
         if not reference * scale / 2 <= ticket["limit"] <= reference * scale * 2:
             raise ValueError(f"{symbol}: limit/reference outside 0.5x to 2x of current market")
         limit = tick_round(ticket["limit"] / scale, tick)
@@ -223,12 +229,17 @@ class Session:
             self.contracts[symbol] = rows[0]
         return self.contracts[symbol]
 
-    def quote(self, contract):
+    def quote(self, contract, *, live=False):
         rows = self.request("reqTickers", contract, request=contract.localSymbol,
-                            describe=lambda rows: [dict(bid=row.bid, ask=row.ask, last=row.last) for row in rows])
+                            describe=lambda rows: [
+                                dict(bid=row.bid, ask=row.ask, last=row.last,
+                                     broker_time=getattr(row, "time", None),
+                                     market_data_type=getattr(row, "marketDataType", None)) for row in rows])
         if len(rows) != 1:
             raise ValueError(f"{contract.localSymbol}: missing broker quote")
         row = rows[0]
+        if live and getattr(row, "marketDataType", 1) != 1:
+            raise ValueError(f"{contract.localSymbol}: flatten requires live market data")
         return price(row.bid), price(row.ask), price(row.last)
 
     def intents(self):
@@ -249,7 +260,7 @@ class Session:
         if trade.orderStatus.status not in acknowledged:
             raise ValueError(f"{ref}: broker returned {trade.orderStatus.status}")
 
-    def cancel(self, target, working):
+    def cancel(self, target, working, *, before_cancel=None):
         order = target.order
         if not order.orderId or order.clientId != self.args.client_id:
             if self.args.client_id != 0 or not order.permId:
@@ -266,6 +277,8 @@ class Session:
                 self.manual.setdefault(("perm_id", str(order.permId)), ref)
             target = matches[0]
             order = target.order
+        if before_cancel:
+            before_cancel(target)
         response = self.request("cancelOrder", order, request=broker_fields(order),
                                 describe=lambda trade: order_row(trade) if trade else None)
         if response is None:
@@ -431,10 +444,101 @@ def export(session, run_dir):
           "min_tick bid ask last", snapshots.values())
 
 
+def reject_cb_fill(trade):
+    if trade.orderStatus.status == "Filled" or D(trade.orderStatus.filled) != 0 or getattr(trade, "fills", []):
+        raise ValueError("CB has a fill. Stop Amendment 1 flatten and ask Pu how to handle any partial fill.")
+
+
+def flatten_state(session, *, cancelled=False):
+    working, completed = session.open_orders(), session.completed()
+    fills, positions = session.executions(), session.positions()
+    for fill in fills:
+        if (getattr(fill.execution, "permId", None) == CB_PERM_ID
+                or session.references(fill.execution) == CB_REF):
+            raise ValueError("CB has a fill. Stop Amendment 1 flatten and ask Pu how to handle any partial fill.")
+        if session.references(fill.execution) == FLAT_REF:
+            raise ValueError(f"{FLAT_REF} already has an execution")
+    for trade in [*working, *completed]:
+        if trade.order.permId == CB_PERM_ID or session.references(trade.order) == CB_REF:
+            reject_cb_fill(trade)
+        if session.references(trade.order) == FLAT_REF:
+            raise ValueError(f"{FLAT_REF} already exists at the broker")
+    if FLAT_REF in session.intents() or session.path.with_name(FLAT_TICKET).exists():
+        raise ValueError(f"{FLAT_REF} already has a recorded submission or ticket")
+    dairy_positions = Counter()
+    for row in positions:
+        symbol = row.contract.localSymbol
+        root = ROOT.fullmatch(symbol)
+        if root and root[1] in {"CB", "CSC"}:
+            dairy_positions[symbol] += D(row.position)
+    if dairy_positions != Counter({FLAT_SYMBOL: -FLAT_QTY}):
+        raise ValueError("Flatten requires exactly -2 CSCF7 and no other CB or CSC position")
+    active = [trade for trade in working if trade.orderStatus.status not in TERMINAL]
+    targets = [trade for trade in active if trade.order.permId == CB_PERM_ID]
+    for trade in active:
+        root = ROOT.fullmatch(trade.contract.localSymbol)
+        if root and root[1] in {"CB", "CSC"} and trade.order.permId != CB_PERM_ID:
+            raise ValueError("Unrelated working CB or CSC order. Review in TWS.")
+    if cancelled:
+        if targets:
+            raise ValueError("CB cancellation is not reflected in open orders")
+        return
+    if len(targets) != 1:
+        raise ValueError("Expected one working CB order. Check the CB order in TWS.")
+    target, = targets
+    if (session.references(target.order) != CB_REF
+            or (target.contract.localSymbol, target.order.action, D(target.order.totalQuantity),
+                target.order.orderType, target.order.tif) != ("CBF7", "BUY", 1, "LMT", "GTC")):
+        raise ValueError("Mapped CB broker order contradicts the Amendment 1 ticket")
+    return target, active
+
+
+def flatten(session, confirm):
+    args = session.args
+    if args.client_id != 0:
+        raise ValueError("Flatten requires client ID 0 to bind the manual CB order")
+    if session.manual.get(("perm_id", str(CB_PERM_ID))) != CB_REF:
+        raise ValueError(f"Manual map must link PermID {CB_PERM_ID} to {CB_REF}")
+    ticket = checked_ticket(dict(ticket_id=FLAT_REF, run_date=RUN_DATE, pair="CBCSC",
+                                 version="diag_d1", leg="b", local_symbol=FLAT_SYMBOL,
+                                 exchange="CME", currency="USD", multiplier=20000, side="BUY",
+                                 qty=FLAT_QTY, order_type="LMT", tif="DAY", ref_price="1", at_mid=True))
+    target, working = flatten_state(session)
+    contract, _, limit, bid, ask, _, mid = session.qualify(ticket)
+    session.log("flatten_quote", phase="preview", ref=FLAT_REF, bid=bid, ask=ask, mid=mid, rounded=limit)
+    print(f"Cancel {CB_REF} (PermID {CB_PERM_ID}); then BUY {FLAT_QTY} {FLAT_SYMBOL} "
+          f"LMT {limit} DAY, orderRef {FLAT_REF}. Bid {bid}, ask {ask}, mid {mid}.")
+    if args.preview:
+        return
+    confirm("After verifying the close of the next session that traded both legs, type yes to flatten: ")
+    target, working = flatten_state(session)
+    contract, _, limit, bid, ask, _, mid = session.qualify(ticket)
+    session.log("flatten_quote", phase="confirmed", ref=FLAT_REF, bid=bid, ask=ask, mid=mid, rounded=limit)
+    cancelled = session.cancel(target, working, before_cancel=reject_cb_fill)
+    reject_cb_fill(cancelled)
+    if cancelled.orderStatus.status not in {"Cancelled", "ApiCancelled"}:
+        raise ValueError("Flatten requires confirmed CB cancellation")
+    flatten_state(session, cancelled=True)
+    entry = {key: ticket[key] for key in TICKETS if key in ticket}
+    entry.update(ref_price=mid, limit_price=limit, tif="DAY", reason="amendment_1_flatten",
+                 signal_bar_date=RUN_DATE)
+    with session.path.with_name(FLAT_TICKET).open("x", encoding="utf-8", newline="") as out:
+        writer = csv.DictWriter(out, fieldnames=[*TICKETS, "limit_price", "tif"])
+        writer.writeheader()
+        writer.writerow(entry)
+        out.flush()
+        os.fsync(out.fileno())
+    session.submit(ticket, contract, FLAT_QTY, limit, FLAT_REF)
+    session.log("flatten_result", ref=FLAT_REF, outcome="spread position not established due to CB liquidity")
+
+
 def execute(session, ticket_path, tickets, confirm):
     args = session.args
     if args.command == "export":
         export(session, args.run_dir)
+        return
+    if args.command == "flatten":
+        flatten(session, confirm)
         return
     working = session.open_orders()
     fills = session.executions()
@@ -491,6 +595,9 @@ def execute(session, ticket_path, tickets, confirm):
         session.cancel(target, working)
         return
 
+    if target.order.permId == CB_PERM_ID:
+        raise ValueError("The Amendment 1 CB order already used its one requote. See the Monday checklist.")
+
     ticket = next((ticket for ticket in tickets if ticket["ticket_id"] == ref), None)
     if (not ticket or ticket["version"] != "diag_d1" or ticket["run_date"] != ticket["start_date"]
             or ticket["order_type"] != "LMT" or ticket["tif"] != "GTC"):
@@ -531,7 +638,7 @@ def execute(session, ticket_path, tickets, confirm):
 def main(argv=None, *, client_factory=make_client, input_fn=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("preview", "place", "requote", "cancel", "export"):
+    for name in ("preview", "place", "requote", "cancel", "export", "flatten"):
         cmd = commands.add_parser(name)
         cmd.add_argument("--host", default="127.0.0.1")
         cmd.add_argument("--port", type=int, default=7497)
@@ -539,13 +646,17 @@ def main(argv=None, *, client_factory=make_client, input_fn=None):
         cmd.add_argument("--manual-map", type=Path)
         if name in {"preview", "place", "requote"}:
             cmd.add_argument("--tickets", type=Path, required=name in {"preview", "place"})
-        if name in {"cancel", "export"}:
+        if name in {"cancel", "export", "flatten"}:
             cmd.add_argument("--run-dir", type=Path, required=True)
         if name in {"requote", "cancel"}:
             cmd.add_argument("--ticket-id", required=True)
         if name == "requote":
             cmd.add_argument("--mid", action="store_true", required=True)
-        if name in MUTATIONS:
+        if name == "flatten":
+            mode = cmd.add_mutually_exclusive_group(required=True)
+            mode.add_argument("--preview", action="store_true")
+            mode.add_argument("--yes", action="store_true")
+        elif name in MUTATIONS:
             cmd.add_argument("--yes", action="store_true")
     args = parser.parse_args(argv)
 
@@ -561,7 +672,7 @@ def main(argv=None, *, client_factory=make_client, input_fn=None):
             raise ValueError("Only paper ports 7497 and 4002 are allowed")
         if args.client_id < 0:
             raise ValueError("Client ID must be nonnegative")
-        if args.command in MUTATIONS and not args.yes:
+        if args.command in MUTATIONS and not (args.yes or getattr(args, "preview", False)):
             raise ValueError("--yes is required for order operations")
         if hasattr(args, "ticket_id") and (not args.ticket_id or args.ticket_id.upper().startswith("TEST-")):
             raise ValueError("Invalid strategy ticket ID")
@@ -579,7 +690,7 @@ def main(argv=None, *, client_factory=make_client, input_fn=None):
             return 0
         run_dir = path.parent if path else args.run_dir
         run_dir.mkdir(parents=True, exist_ok=True)
-        with mutation_lock(run_dir, args.command in MUTATIONS):
+        with mutation_lock(run_dir, args.command in MUTATIONS and args.yes):
             session = Session(client_factory(), args, run_dir)
             try:
                 session.connect()

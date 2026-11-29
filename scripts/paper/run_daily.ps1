@@ -3,13 +3,14 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$RunDate,
     [string[]]$NewBars,
-    [string]$IbkrDir
+    [string]$IbkrDir,
+    [ValidateSet('main', 'diag_d1')]
+    [string]$ReconcileOnly
 )
 
 $ErrorActionPreference = 'Stop'
 [void][datetime]::ParseExact($RunDate, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
 $py = 'C:\Users\25408\miniconda3\envs\statarb\python.exe'
-$bars = 'C:/CU/IEOR 4511/pdf14_collection_work/data/dated_contracts/eligible_dated_contract_bars_through_latest.csv.gz'
 $tz = 'America/New_York'
 $incremental = @()
 foreach ($path in $NewBars) {
@@ -59,6 +60,19 @@ function Invoke-BookReconciliation {
     $tickets = "$inputDir/order_ticket.csv"
     if (!(Test-Path -LiteralPath $signals)) { $signals = "$runDir/$Book/signal_log.csv" }
     if (!(Test-Path -LiteralPath $tickets)) { $tickets = "$runDir/$Book/order_ticket.csv" }
+    $flattenTicket = "$runDir/$Book/flatten_ticket.csv"
+    if ($Book -eq 'diag_d1' -and (Test-Path -LiteralPath $flattenTicket)) {
+        if (!(Test-Path -LiteralPath "$inputDir/order_ticket.csv")) {
+            throw 'Stage the cumulative D1 ticket CSV, including the original GTC tickets.'
+        }
+        $rows = @(Import-Csv $tickets)
+        $flat = Import-Csv $flattenTicket
+        if (!($rows | Where-Object ticket_id -eq $flat.ticket_id)) {
+            $rows += $flat
+        }
+        $tickets = "$mapped/order_ticket.csv"
+        $rows | Export-Csv -NoTypeInformation -Encoding utf8 $tickets
+    }
     $arguments = @(
         '--signals', $signals, '--tickets', $tickets,
         '--fills', "$mapped/fills.csv", '--orders', "$mapped/orders.csv",
@@ -125,6 +139,13 @@ if not counts:
 Push-Location (Join-Path $PSScriptRoot '../..')
 try {
     $runDir = "data/paper/runs/$RunDate"
+    if ($ReconcileOnly) {
+        if (!$IbkrDir) { throw '-ReconcileOnly requires -IbkrDir' }
+        Invoke-BookReconciliation $ReconcileOnly
+        return
+    }
+    $bars = & $py -B scripts/paper/ingest_topup.py --current-bars
+    if ($LASTEXITCODE -ne 0) { throw 'Unable to resolve the published dated-bars file' }
     $mainPositions = "$runDir/main/positions_input.csv"
     if (!(Test-Path -LiteralPath $mainPositions)) { $mainPositions = "$runDir/positions_input.csv" }
     $diagPositions = "$runDir/diag_d1/positions_input.csv"

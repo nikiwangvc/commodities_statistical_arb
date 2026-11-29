@@ -1,27 +1,30 @@
-# Databento top-up for CB, CSC and ZO
+# Daily Databento top-up
 
-Run from the repository root in PowerShell. The request plan is in
-`C:\CU\IEOR 4511\pdf14_collection_work\inventory\databento_topup_20261125_plan.json`.
-It covers GLBX.MDP3 electronic UTC-day OHLCV and definitions from April 10
-through November 24, 2026. November 25 at 00:00 UTC is the exclusive end.
-The quote resolves each product's FUT parent over the new window and
-keeps dated outright raw symbols.
-
-## Quote and review
+Run from the repository root in PowerShell. The default scope is CB and CSC in GLBX.MDP3. Add `--include-zo` to **each** command to include ZO. The overlap starts on the latest UTC bar date in the active eligible data. The default exclusive end is today at 00:00 UTC. Use `--start` and `--end` to select ISO dates explicitly. If an optional product is behind, set the start to the earliest last date among the selected products so every product has a seam.
 
 ```powershell
 $py = 'C:\Users\25408\miniconda3\envs\statarb\python.exe'
-& $py -B scripts/paper/databento_topup.py --quote
+$start = & $py -B scripts/paper/ingest_topup.py --last-date
+$end = [DateTime]::UtcNow.ToString('yyyy-MM-dd')
+$scope = @('--start', $start, '--end', $end)
+& $py -B scripts/paper/databento_topup.py --quote @scope
+# Review the printed quote before executing.
+& $py -B scripts/paper/databento_topup.py --execute @scope
+# Run ingest only after execute succeeds.
+& $py -B scripts/paper/ingest_topup.py @scope
 ```
 
-Pu enters the key at the hidden prompt. This step calls free metadata and
-symbology endpoints. It prints the count, status and quoted USD cost of each
-request and writes `inventory/databento_topup_20261125_quote.json` under the
-collection directory. Check that each root has one `definition` and one
-`ohlcv-1d` request marked `quoted_nonempty`, each count is positive, and the
-total is at most $2.00. Review the exact symbols and UTC bounds in the quote.
+The quote resolves dated outright contracts and prices the definition and daily OHLCV requests. Confirm each request is `quoted_nonempty`, has a positive count, and the total is within the USD 2 cap. Use `--budget` at execution to set a lower cap. Quote and download prompt for the key with hidden input. The downloader rechecks counts and costs before requesting data. Each date range and product set has its own plan, quote, and execution JSON under `C:\CU\IEOR 4511\pdf14_collection_work\inventory`. Keep the same scope across the three commands. If a quote must be refreshed, archive the existing quote and execution JSON before creating replacements for the same scope.
 
-The prior quote covered January 1, 2023 through April 10, 2026 inclusive.
+Ingest runs offline. It verifies cached receipt counts and checksums, carries historical definitions into the as-of joins, and requires identical overlapping eligible bars by instrument and UTC date. It checks for eligible product bars on weekdays. Supply `--closed-date YYYY-MM-DD` for a verified product-wide weekday closure and repeat the flag for multiple dates. If an expected day is missing, check the session and the vendor's publication before proceeding.
+
+The new dated bars and dated continuous directory are published together through `inventory/databento_topup_latest.json`. The continuous directory's `manifest.json` records input and output checksums, seam counts, and appended rows. Prior files and builds are retained. `run_daily.ps1` uses the pointer automatically. To resolve the active bars for other scripts, run `ingest_topup.py --current-bars`.
+
+## Archive and offline verification
+
+The November 25 bootstrap covered April 10 through November 24, 2026. Its
+plan and receipts remain under their original names. The preceding archive
+quote covered January 1, 2023 through April 10, 2026 inclusive.
 
 | Root | Prior definition records | Prior OHLCV records | Prior quoted USD |
 | --- | ---: | ---: | ---: |
@@ -30,53 +33,6 @@ The prior quote covered January 1, 2023 through April 10, 2026 inclusive.
 | ZO | 12,414 | 2,563 | 0.035618 |
 | Total | 63,154 | 19,386 | 0.244095 |
 
-Prior displayed costs work out to about $0.0000008233 per definition record
-and $0.0000099093 per OHLCV record. The new record counts and charges depend on
-the resolved contracts and vendor preflight. Treat the fresh quote as the
-cost basis and check actual charges in the Databento account after execution.
-
-## Execute and ingest
-
-```powershell
-& $py -B scripts/paper/databento_topup.py --execute --budget 2
-# Run only after download exits successfully.
-& $py -B scripts/paper/ingest_topup.py
-```
-
-Pu enters the key again for download. The legacy downloader rechecks outstanding
-counts and the total budget before requesting market data, and writes receipts
-with row counts and compressed-file SHA256 values. Investigate any partial or
-unvalidated attempt before trying again. A validated cached receipt can be reused.
-
-Ingest checks the receipt counts and hashes, keeps GLBX publisher 1, joins the
-latest definitions known by each UTC bar's end using both archived and new
-definition history, and filters for eligible dated outrights. It checks complete
-overlap by instrument and UTC date, with exact native OHLCV, publisher and
-contract specification values. The gap check requires each product to have an
-eligible bar on each weekday in the top-up window except the applicable
-[CME Globex holiday dates](https://www.cmegroup.com/trading-hours.html).
-Individual contracts can have gaps and published bars are never filled.
-
-Check `continuous_latest/manifest.json` under the collection directory for
-April 10 overlap rows (archive expects CB 13, CSC 12 and ZO 3), appended
-rows, rejection counts, the final eligible UTC
-date for each product and input/output hashes. The combined dataset is
-`data/dated_contracts/eligible_dated_contract_bars_through_latest.csv.gz`.
-Review `continuous_latest/build_report.json` for series end dates, held-contract
-gaps, multiplier warnings and roll checks. A late missing eligible product
-weekday causes ingest to fail before publication. Investigate coverage before
-retrying. If the latest output already exists, archive it before rebuilding.
-
-## Offline verification
-
-```powershell
-& $py -B tests/paper/test_ingest_topup.py
-```
-
-The holdout uses the last 20 UTC calendar days of archived raw bars, includes a
-shared trading day to verify the seam, and checks the restored eligible rows
-and all six adjusted series against the full archive. The quote test uses
-mocked symbology and cost responses.
-
-The holdout restored 359 rows (CB 133, CSC 173 and ZO 53) to the full
-86,060-row archive.
+Run the offline checks with `& $py -B -m pytest -q tests/paper/test_ingest_topup.py`.
+They check a synthetic seam and two successive local holdout appends, with
+eligible bars and all six adjusted series compared against the full archive.
