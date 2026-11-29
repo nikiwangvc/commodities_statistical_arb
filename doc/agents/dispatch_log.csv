@@ -35,3 +35,4 @@ date,task_title,task_type,agent,model,outcome,retries,minutes,notes
 2026-11-27,T-K explain deck in Chinese,docs/summary,antigravity,gemini-4-hydrogen-xhigh,succeeded,0,,"branch CPuwell/explain-pu-4-slide 84b23cc; per-slide explanation, script, Q&A, caveats"
 2026-11-27,T-L Gemini deck: scripts + next-week plan (+English script follow-up),presentation,antigravity,gemini-4-hydrogen-xhigh,succeeded,1,,"branch CPuwell/ibkr-paper-trading-meeting 95e2fb9; 6 slides; English script; first-person fix"
 2026-11-28,T-M weekly SCRUM answers (+shorten follow-up),writing,antigravity,gemini-4-hydrogen-xhigh,succeeded,1,,"branch CPuwell/scrum-form-weekly-answers 686e2b4; coordinator also produced a shorter paste-ready version in chat"
+2026-11-29,T-N Monday readiness: dated top-up + flatten,well-specified implementation,codex,gpt-6.2-sol,succeeded,0,,"branch CPuwell/cbcsc-monday-readiness-databento f9367d0; 50 tests; Amendment 1 flatten command; checklist"
