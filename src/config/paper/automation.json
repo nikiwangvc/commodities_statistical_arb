@@ -1,0 +1,20 @@
+{
+  "repo": "C:/Users/25408/orca/commodities_statistical_arb",
+  "python": "C:/Users/25408/miniconda3/envs/statarb/python.exe",
+  "stop_file": "data/paper/STOP",
+  "runs": "data/paper/runs",
+  "port": 7497,
+  "client_id": 77,
+  "start_date": "2026-12-01",
+  "timezone": "Eastern Standard Time",
+  "hours_note": "Verify against the TWS CME dairy trading hours",
+  "schedule": {
+    "premarket": "09:30",
+    "preclose": "dynamic",
+    "preclose_start": "13:55",
+    "postclose": "15:30"
+  },
+  "closed_dates": ["2026-11-26", "2026-11-27"],
+  "quote_timeout_seconds": 6,
+  "session_wait_seconds": 7200
+}

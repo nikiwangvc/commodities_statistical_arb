@@ -1,0 +1,42 @@
+# CB/CSC paper automation setup
+
+Resolve the November 30 Amendment 1 episode first. In TWS Paper Trading,
+confirm the account is flat and has no working orders. Enable the TWS API
+with order permission, local access and paper port 7497, following the
+[paper order guide](ib_paper_trader.md). Keep TWS logged in, set its daily
+auto-restart to nighttime, and set Windows to Eastern Time. Keep the signed-in
+computer awake by disabling sleep in Windows power settings.
+
+Run these once in Windows PowerShell under the Windows account that runs TWS.
+
+```powershell
+Set-Location 'C:\Users\25408\orca\commodities_statistical_arb'
+.\scripts\paper\store_databento_key.ps1
+.\scripts\paper\install_schedule.ps1
+```
+
+Verify the times in `src/config/paper/automation.json` against the TWS CME
+dairy trading hours. The Monday–Friday tasks start at 09:30, 13:55 and 15:30 ET.
+The earliest automated run is December 1, 2026.
+The pre-close task targets 20 minutes before the broker-reported close.
+If the session closes too early for the default trigger, adjust the trigger
+time in config and run the installer again.
+
+Supervise the first day. Verify the premarket signal logs, the live quote and
+DAY limits in the pre-close audit, and the closing export and residuals in
+`data/paper/runs/<date>/daily_summary.md`. Each run also has phase logs and
+`ibkr_paper.jsonl`. Task outcomes append to `data/paper/automation_log.csv`.
+Retain `data/paper/execution_ledger.json` with the daily run directories.
+After-close decisions can submit their follow-up in the next eligible window.
+Review any unfilled follow-up in TWS and reconcile the ledger before resuming
+automation. The closing report reconciles IBKR fills, order quantities and
+positions to the execution ledger and reports account NAV.
+
+To stop the automation, create `data/paper/STOP` or run the uninstaller from
+the repository root. Review working orders and positions directly in TWS
+after stopping.
+
+```powershell
+New-Item -ItemType File -Path .\data\paper\STOP -Force
+.\scripts\paper\uninstall_schedule.ps1
+```

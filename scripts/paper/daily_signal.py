@@ -581,6 +581,40 @@ def load_config(path):
     return json.loads(data.decode("utf-8-sig")), hashlib.sha256(data).hexdigest()
 
 
+def recover_missed_exit(replay, result, missed, actual):
+    """Carry the earliest missed risk-off signal for lots still held."""
+    for historical in missed:
+        if historical.row["action"] not in EXITS:
+            continue
+        if not actual or any(qty * historical.expected.get(symbol, 0) <= 0
+                             or abs(qty) > abs(historical.expected[symbol])
+                             for symbol, qty in actual.items()):
+            continue
+        action = historical.row["action"]
+        orders = [replay._order(root, symbol, -qty, action, historical.row["bar_date"])
+                  for root in replay.roots for symbol, qty in actual.items()
+                  if symbol in replay.series[root].last_marks]
+        if len(orders) != len(actual):
+            continue
+        result.orders = orders
+        result.row.update(action=action, block_reason="", target_qty_a=0, target_qty_b=0,
+                          bar_date=historical.row["bar_date"])
+        result.row.update(zip(("current_qty_a", "current_qty_b"), replay.quantities(actual)))
+        for order in orders:
+            leg = ("a", "b")[replay.roots.index(order.product)]
+            result.row[f"contract_{leg}"] = order.symbol
+        return
+
+
+def missed_rows(results):
+    for result in results:
+        row = result.row
+        if row["action"].startswith("enter_"):
+            yield dict(row, block_reason="missed_signal")
+        else:
+            yield row
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dated-bars", type=Path, required=True)
@@ -596,7 +630,13 @@ def main(argv=None):
     parser.add_argument("--pair", required=True, help="Pair represented by this isolated position snapshot")
     parser.add_argument("--as-of", type=date.fromisoformat, required=True, help="UTC publication date")
     parser.add_argument("--out-dir", type=Path, required=True)
+    parser.add_argument("--since", type=date.fromisoformat, help="Last completed run for this book")
+    parser.add_argument("--since-bar", type=date.fromisoformat, help="Latest paired bar evaluated by that run")
     args = parser.parse_args(argv)
+    if args.since and args.since >= args.as_of:
+        parser.error("--since must precede --as-of")
+    if args.since_bar and (not args.since or args.since_bar >= args.since):
+        parser.error("--since-bar must precede --since")
     cfg, config_hash = load_config(args.config)
     pair = next((pair for pair in cfg["pairs"] if pair["name"] == args.pair), None)
     if pair is None:
@@ -618,9 +658,14 @@ def main(argv=None):
     data = PublishedBars([args.dated_bars, *args.new_bars], args.as_of, roots,
                          drop_weekends=cfg["drop_weekend_rows"])
     replay = PaperReplay(cfg, pair)
+    missed = []
     for day, rows in data.by_available.items():
         if day < args.as_of:
-            replay.publish(day, rows, data.digest(day), config_hash)
+            historical = replay.publish(day, rows, data.digest(day), config_hash)
+            cursor = args.since_bar + DAY if args.since_bar else args.since
+            if (cursor and day > cursor and historical.decision is not None
+                    and historical.decision.day == day - DAY):
+                missed.append(historical)
     result = replay.publish(args.as_of, data.by_available.get(args.as_of, []),
                             data.digest(args.as_of), config_hash)
     if args.positions is not None:
@@ -659,6 +704,8 @@ def main(argv=None):
                 result.orders = replay.entry_orders(target)
             else:
                 replay.reconcile(result, actual)
+        if missed and not (diagnostic and (amendment or main_has_priority)):
+            recover_missed_exit(replay, result, missed, actual)
         if pending and not (diagnostic and amendment):
             replay.suppress(result, actual, "pending_orders", preserve_target=True)
         diagnostic_open = args.diagnostic_positions and read_positions(args.diagnostic_positions, args.as_of)
@@ -666,8 +713,17 @@ def main(argv=None):
                               and read_pending_orders(args.diagnostic_pending_orders, "DIAG-"))
         if result.orders and (diagnostic_open or diagnostic_pending):
             replay.suppress(result, actual, "diagnostic_must_flatten", preserve_target=True)
+        initial_d1 = diagnostic and args.as_of.isoformat() == cfg["start_run_date"]
+        if args.since and not initial_d1 and any(
+            order.reason == "entry" and order.signal_day < args.as_of - DAY for order in result.orders
+        ):
+            replay.suppress(result, actual, "missed_signal")
     args.out_dir.mkdir(parents=True, exist_ok=True)
     write_csv(args.out_dir / "signal_log.csv", SIGNAL_FIELDS, [result.row])
+    if replay.decision:
+        (args.out_dir / "paired_bar_cursor.txt").write_text(replay.decision.day.isoformat() + "\n", encoding="ascii")
+    if args.since:
+        write_csv(args.out_dir / "catchup_signal_log.csv", SIGNAL_FIELDS, missed_rows(missed))
     write_csv(args.out_dir / "order_ticket.csv", TICKET_FIELDS, ticket_rows(result, pair, cfg),
               lineterminator="\n" if diagnostic else "\r\n")
 

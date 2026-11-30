@@ -12,14 +12,15 @@ from pathlib import Path
 import re
 import sys
 from time import monotonic
-from zoneinfo import ZoneInfo
 
 if __package__:
+    from . import paper_auto_execution as automation
     from .ib_paper_client import make_client
     from .diagnostic_flatten import CB_REF, CB_PERM_ID, FLAT_REF, FLAT_TICKET, FLAT_QTY, FLAT_SYMBOL, RUN_DATE
     from . import ibkr_mapping as mapping
     from .reconcile_ibkr import TICKETS, read_csv
 else:
+    import paper_auto_execution as automation
     from ib_paper_client import make_client
     from diagnostic_flatten import CB_REF, CB_PERM_ID, FLAT_REF, FLAT_TICKET, FLAT_QTY, FLAT_SYMBOL, RUN_DATE
     import ibkr_mapping as mapping
@@ -128,6 +129,12 @@ class Session:
         self.manual = mapping.read_manual_map(args.manual_map)
         self.contracts = {}
 
+    def auto_guard(self):
+        if automation.now_et().date().isoformat() != self.path.parent.name:
+            raise ValueError("Auto run date changed")
+        if self.stop_file.exists():
+            raise ValueError("Automation STOP file exists")
+
     def log(self, event, **data):
         entry = dict(time=datetime.now(timezone.utc).isoformat(), event=event, **data)
         with self.path.open("a", encoding="utf-8") as stream:
@@ -137,6 +144,8 @@ class Session:
                 os.fsync(stream.fileno())
 
     def request(self, name, *args, describe=None, request=None, **kwargs):
+        if getattr(self.args, "auto", False):
+            self.auto_guard()
         self.log("request", method=name, details=request)
         try:
             result = getattr(self.ib, name)(*args, **kwargs)
@@ -181,7 +190,7 @@ class Session:
         return self.request("reqPositions", describe=lambda rows: [
             dict(symbol=row.contract.localSymbol, qty=row.position) for row in rows])
 
-    def qualify(self, ticket):
+    def qualify_contract(self, ticket):
         symbol = ticket["local_symbol"]
         contract = self.ib.contract_factory(secType="FUT", localSymbol=symbol,
                                             exchange=ticket["exchange"], currency="USD")
@@ -197,6 +206,13 @@ class Session:
         if (D(details.contract.multiplier) != ticket["point_value"] * ticket["magnifier"]
                 or D(details.priceMagnifier) != ticket["magnifier"] or not tick):
             raise ValueError(f"{symbol}: inconsistent multiplier, price magnifier or tick")
+        if ticket["strategy_tick"] / tick not in {1, ticket["magnifier"]}:
+            raise ValueError(f"{symbol}: API tick does not match a supported quote unit")
+        return contract, tick
+
+    def qualify(self, ticket):
+        symbol = ticket["local_symbol"]
+        contract, tick = self.qualify_contract(ticket)
         bid, ask, last = self.quote(contract, live=ticket.get("at_mid", False))
         mid = (bid + ask) / 2 if bid and ask and bid <= ask else None
         reference = mid or last
@@ -207,8 +223,6 @@ class Session:
         # A magnifier alone does not identify the wire price unit. Compare the
         # reported minimum tick with the known exchange tick in strategy units.
         scale = ticket["strategy_tick"] / tick
-        if scale not in {1, ticket["magnifier"]}:
-            raise ValueError(f"{symbol}: API tick does not match a supported quote unit")
         if ticket.get("at_mid"):
             return contract, tick, tick_round(mid, tick), bid, ask, last, mid
         if not reference * scale / 2 <= ticket["limit"] <= reference * scale * 2:
@@ -230,6 +244,20 @@ class Session:
         return self.contracts[symbol]
 
     def quote(self, contract, *, live=False):
+        if getattr(self.args, "auto", False):
+            for data_type in (1, 3):
+                self.auto_guard()
+                try:
+                    row = self.request("fresh_quote", contract, self.auto_config["quote_timeout_seconds"],
+                                       data_type, request=dict(symbol=contract.localSymbol, data_type=data_type))
+                except TimeoutError:
+                    continue
+                self.log("quote_type", symbol=contract.localSymbol, data_type=row.marketDataType,
+                         bid=row.bid, ask=row.ask, last=row.last)
+                if live and row.marketDataType != 1:
+                    raise ValueError(f"{contract.localSymbol}: delayed-only quote, refused placement")
+                return price(row.bid), price(row.ask), price(row.last)
+            raise TimeoutError(f"{contract.localSymbol}: neither live nor delayed quote arrived")
         rows = self.request("reqTickers", contract, request=contract.localSymbol,
                             describe=lambda rows: [
                                 dict(bid=row.bid, ask=row.ask, last=row.last,
@@ -375,13 +403,17 @@ def check_positions(session, ticket_path, tickets, positions, executions, workin
             raise ValueError("Unrelated open order in a strategy contract")
 
 
-def export(session, run_dir):
+def export(session, run_dir, *, broker_state=None):
     out = run_dir / "ibkr"
     out.mkdir(exist_ok=True)
-    working, completed = session.open_orders(), session.completed()
-    executions, positions = session.executions(), session.positions()
+    if broker_state is None:
+        working, completed = session.open_orders(), session.completed()
+        executions, positions = session.executions(), session.positions()
+    else:
+        working, completed, executions, positions = broker_state
     summary = session.request("accountSummary")
-    day = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+    day = (automation.now_et() if getattr(session.args, "auto", False)
+           else datetime.now(automation.ET)).date().isoformat()
     contracts = {}
     for row in [*working, *completed, *executions, *positions]:
         if row.contract.localSymbol:
@@ -395,7 +427,10 @@ def export(session, run_dir):
     for symbol, contract in sorted(contracts.items()):
         details = session.details(contract)
         try:
-            bid, ask, last = session.quote(contract)
+            if getattr(session.args, "auto", False) and not session.args.quotes:
+                bid = ask = last = None
+            else:
+                bid, ask, last = session.quote(contract)
         except Exception as error:
             session.log("snapshot_price_unavailable", symbol=symbol, message=str(error))
             bid = ask = last = None
@@ -640,20 +675,23 @@ def main(argv=None, *, client_factory=make_client, input_fn=None):
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("preview", "place", "requote", "cancel", "export", "flatten"):
         cmd = commands.add_parser(name)
+        cmd.add_argument("--auto", action="store_true")
+        cmd.add_argument("--scheduled", action="store_true")
+        cmd.add_argument("--quotes", action="store_true")
+        cmd.add_argument("--closing", action="store_true")
         cmd.add_argument("--host", default="127.0.0.1")
         cmd.add_argument("--port", type=int, default=7497)
         cmd.add_argument("--client-id", type=int, default=77)
         cmd.add_argument("--manual-map", type=Path)
         if name in {"preview", "place", "requote"}:
-            cmd.add_argument("--tickets", type=Path, required=name in {"preview", "place"})
-        if name in {"cancel", "export", "flatten"}:
-            cmd.add_argument("--run-dir", type=Path, required=True)
+            cmd.add_argument("--tickets", type=Path)
+        cmd.add_argument("--run-dir", type=Path)
         if name in {"requote", "cancel"}:
-            cmd.add_argument("--ticket-id", required=True)
+            cmd.add_argument("--ticket-id", required=name == "cancel")
         if name == "requote":
-            cmd.add_argument("--mid", action="store_true", required=True)
+            cmd.add_argument("--mid", action="store_true")
         if name == "flatten":
-            mode = cmd.add_mutually_exclusive_group(required=True)
+            mode = cmd.add_mutually_exclusive_group()
             mode.add_argument("--preview", action="store_true")
             mode.add_argument("--yes", action="store_true")
         elif name in MUTATIONS:
@@ -667,16 +705,53 @@ def main(argv=None, *, client_factory=make_client, input_fn=None):
             raise ValueError("Paper operation declined")
 
     session = None
+    auto_dir = None
     try:
+        if args.auto:
+            config, runs, stop_file = automation.settings()
+            auto_dir = runs / automation.now_et().date().isoformat()
+            auto_dir.mkdir(parents=True, exist_ok=True)
+            if args.run_dir and args.run_dir.resolve() != auto_dir.resolve():
+                raise ValueError("Auto requires today's run directory")
         if args.port not in {7497, 4002}:
             raise ValueError("Only paper ports 7497 and 4002 are allowed")
         if args.client_id < 0:
             raise ValueError("Client ID must be nonnegative")
+        if args.auto:
+            if (args.command == "preview" or args.host != "127.0.0.1" or args.client_id != config["client_id"]
+                    or args.manual_map or getattr(args, "yes", False) or getattr(args, "preview", False)):
+                raise ValueError("Auto requires local paper broker, configured client ID and no manual mode options")
+            if args.scheduled and (args.command != "place" or args.tickets):
+                raise ValueError("Scheduled mode requires canonical daily placement")
+            if args.closing and args.command != "export":
+                raise ValueError("Closing mode requires export")
+            if auto_dir.name < config["start_date"]:
+                raise ValueError("Amendment 2 has not reached its start date")
+            if stop_file.exists():
+                raise ValueError("Automation STOP file exists")
+            with mutation_lock(runs.parent, True):
+                session = Session(client_factory(), args, auto_dir)
+                session.auto_config, session.stop_file = config, stop_file
+                session.log("auto_start", command=args.command)
+                try:
+                    session.connect()
+                    automation.run(session, sys.modules[__name__], getattr(args, "tickets", None))
+                    session.log("auto_complete", command=args.command)
+                finally:
+                    session.ib.disconnect()
+                    session.log("disconnected")
+            return 0
         if args.command in MUTATIONS and not (args.yes or getattr(args, "preview", False)):
             raise ValueError("--yes is required for order operations")
         if hasattr(args, "ticket_id") and (not args.ticket_id or args.ticket_id.upper().startswith("TEST-")):
             raise ValueError("Invalid strategy ticket ID")
         path = getattr(args, "tickets", None)
+        if args.command in {"place", "preview"} and not path:
+            raise ValueError("--tickets is required")
+        if args.command in {"export", "cancel", "flatten"} and not args.run_dir:
+            raise ValueError("--run-dir is required")
+        if args.command == "requote" and not (args.mid and args.ticket_id):
+            raise ValueError("Requote requires --mid and --ticket-id")
         if args.command == "requote" and path is None:
             matched = re.match(r"DIAG-(\d{4})(\d{2})(\d{2})-", args.ticket_id)
             if not matched:
@@ -706,6 +781,10 @@ def main(argv=None, *, client_factory=make_client, input_fn=None):
                 session.log("failure", message=message)
             except OSError:
                 pass
+        elif auto_dir:
+            with (auto_dir / "ibkr_paper.jsonl").open("a", encoding="utf-8") as audit:
+                audit.write(json.dumps(dict(time=datetime.now(timezone.utc).isoformat(),
+                                            event="failure", message=message)) + "\n")
         print(message, file=sys.stderr)
         return 2
 

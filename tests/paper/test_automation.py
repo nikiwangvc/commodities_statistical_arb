@@ -1,0 +1,494 @@
+"""Exercise Amendment 2 against a fake IB client and temporary run directories."""
+
+from collections import Counter
+from datetime import date, datetime, timedelta
+import csv
+import json
+from math import log
+from pathlib import Path
+import subprocess
+import sys
+from types import SimpleNamespace as NS
+
+import pytest
+
+from scripts.paper import daily_signal, databento_key_store, ib_paper_trader as trader
+from scripts.paper import ib_paper_client
+from scripts.paper import paper_auto_execution as auto, paper_auto_report
+from test_ib_paper_trader import FakeIB
+
+
+class Broker(FakeIB):
+    def __init__(self, clock):
+        super().__init__()
+        self.clock = clock
+        self.data_requests = []
+        self.available_data = {1}
+        self.closed = False
+
+    def reqContractDetails(self, contract):
+        details, = super().reqContractDetails(contract)
+        day = self.clock().strftime("%Y%m%d")
+        details.timeZoneId = "US/Central"
+        details.liquidHours = f"{day}:CLOSED" if self.closed else f"{day}:0830-{day}:1330"
+        details.tradingHours = f"{day}:0000-{day}:1600"
+        return [details]
+
+    def fresh_quote(self, contract, seconds, data_type):
+        self.data_requests.append((contract.localSymbol, seconds, data_type))
+        if data_type not in self.available_data:
+            raise TimeoutError("fake market-data deadline")
+        quote, = super().reqTickers(contract)
+        quote.marketDataType = data_type
+        return quote
+
+    def expire(self, fills=None):
+        fills = fills or {}
+        positions = Counter({row.contract.localSymbol: row.position for row in self.positions})
+        for trade in self.orders:
+            filled = fills.get(trade.contract.localSymbol, 0)
+            trade.orderStatus.filled = filled
+            trade.orderStatus.status = "Filled" if filled == trade.order.totalQuantity else "Cancelled"
+            trade.orderStatus.remaining = trade.order.totalQuantity - filled
+            positions[trade.contract.localSymbol] += trader.signed(trade.order.action, filled)
+            self.completed.append(trade)
+        self.orders.clear()
+        self.positions = [NS(contract=self.contract_factory(localSymbol=symbol, exchange="CME", currency="USD"),
+                             position=qty, avgCost=0) for symbol, qty in positions.items() if qty]
+
+
+@pytest.fixture
+def scenario(tmp_path, monkeypatch):
+    class Scenario:
+        now = datetime(2026, 12, 1, 14, 10, tzinfo=auto.ET)
+        config = dict(client_id=77, start_date="2026-12-01",
+                      quote_timeout_seconds=3, session_wait_seconds=30)
+        runs = tmp_path / "runs"
+        stop = tmp_path / "STOP"
+        broker = Broker(lambda: auto.now_et())
+
+        @property
+        def run(self):
+            return self.runs / self.now.date().isoformat()
+
+        def next_day(self):
+            self.now += timedelta(days=1)
+            self.run.mkdir(parents=True)
+
+        def tickets(self, *, book="main", **changes):
+            folder = self.run / book
+            folder.mkdir(parents=True, exist_ok=True)
+            day = self.run.name
+            base = dict(run_date=day, pair="CBCSC", version=book, exchange="CME",
+                        currency="USD", order_type="MKT", reason="entry",
+                        signal_bar_date=(self.now.date() - timedelta(days=1)).isoformat())
+            tickets = [
+                dict(base, ticket_id=f"P-{day}-A", leg="a", local_symbol="CBF7",
+                     multiplier=200, side="BUY", qty=1, ref_price=135),
+                dict(base, ticket_id=f"P-{day}-B", leg="b", local_symbol="CSCF7",
+                     multiplier=20000, side="SELL", qty=2, ref_price=1.558),
+            ]
+            tickets[0].update(changes)
+            self.write_book(folder, tickets)
+            return folder / "order_ticket.csv"
+
+        def write_book(self, folder, tickets, current=(0, 0), target=(1, -2), action="enter_long"):
+            day = self.run.name
+            trader.mapping.write_csv(folder / "order_ticket.csv", trader.TICKETS, tickets)
+            signal = dict(run_date=day, pair="CBCSC", version=folder.name, action=action,
+                          contract_a="CBF7", contract_b="CSCF7", current_qty_a=current[0],
+                          current_qty_b=current[1], target_qty_a=target[0], target_qty_b=target[1])
+            trader.mapping.write_csv(folder / "signal_log.csv", signal, [signal])
+            trader.mapping.write_csv(folder / "positions_input.csv", trader.mapping.POSITIONS,
+                                     [dict(as_of=day, local_symbol=symbol, qty=qty, avg_cost="")
+                                      for qty, symbol in zip(current, ("CBF7", "CSCF7")) if qty])
+
+        def command(self, *args):
+            def confirm(_):
+                pytest.fail("Auto must never prompt")
+            return trader.main([args[0], "--auto", *args[1:]],
+                               client_factory=lambda: self.broker, input_fn=confirm)
+
+        def audit(self):
+            return [json.loads(line) for line in (self.run / "ibkr_paper.jsonl").read_text().splitlines()]
+
+    scenario = Scenario()
+    monkeypatch.setattr(auto, "now_et", lambda: scenario.now)
+    monkeypatch.setattr(auto, "settings", lambda: (scenario.config, scenario.runs, scenario.stop))
+    return scenario
+
+
+@pytest.mark.parametrize(("options", "failure"), [
+    (["--port", "7496"], "Only paper ports"),
+    (["--port", "4001"], "Only paper ports"),
+    (["--client-id", "0"], "configured client ID"),
+    (["--host", "192.0.2.1"], "local paper broker"),
+    (["--run-dir", "2026-11-30"], "today's run directory"),
+])
+def test_refuses_setup_before_connect(scenario, options, failure):
+    assert scenario.command("export", *options) == 2
+    assert not scenario.broker.connected
+    assert failure in scenario.audit()[-1]["message"]
+
+
+@pytest.mark.parametrize("accounts", [[], ["U9999999"], ["DU9999999", "DU9999998"]])
+def test_refuses_wrong_account(scenario, accounts):
+    scenario.broker.accounts = accounts
+    assert scenario.command("export") == 2
+    assert scenario.broker.disconnected
+    assert not scenario.broker.submitted
+
+
+def test_stop_guard(scenario):
+    scenario.stop.touch()
+    assert scenario.command("export") == 2
+    assert not scenario.broker.connected
+    assert "STOP" in scenario.audit()[-1]["message"]
+
+
+def test_refuses_before_amendment_start(scenario):
+    scenario.now -= timedelta(days=1)
+    assert scenario.command("export") == 2
+    assert not scenario.broker.connected
+    assert "start date" in scenario.audit()[-1]["message"]
+
+
+@pytest.mark.parametrize(("book", "changes", "failure"), [
+    ("main", {"run_date": "2026-11-30"}, "today's tickets"),
+    ("main", {"signal_bar_date": "2026-11-25"}, "stale entry"),
+    ("main", {"qty": 10}, "lot limits"),
+    ("main", {"version": "shadow"}, "tradable"),
+    ("shadow", {}, "canonical"),
+])
+def test_ticket_guards(scenario, book, changes, failure):
+    path = scenario.tickets(book=book, **changes)
+    assert scenario.command("place", "--tickets", str(path)) == 2
+    assert failure in scenario.audit()[-1]["message"]
+    assert not scenario.broker.submitted
+
+
+def test_position_mismatch(scenario):
+    scenario.broker.positions = [NS(contract=NS(localSymbol="CBF7"), position=1)]
+    assert scenario.command("export") == 2
+    assert any(row["event"] == "position_residual" for row in scenario.audit())
+
+
+@pytest.mark.parametrize(("hour", "minute", "closed", "code"), [
+    (13, 49, False, 2), (13, 50, False, 0), (14, 25, False, 0),
+    (14, 26, False, 2), (14, 10, True, 2),
+])
+def test_regular_session_boundaries(scenario, hour, minute, closed, code):
+    scenario.now = scenario.now.replace(hour=hour, minute=minute)
+    scenario.broker.closed = closed
+    assert scenario.command("place", "--tickets", str(scenario.tickets())) == code
+    assert len(scenario.broker.submitted) == (2 if code == 0 else 0)
+
+
+@pytest.mark.parametrize("market_types", [{3}, set()])
+def test_quote_timeout_falls_back_then_refuses_placement(scenario, market_types):
+    scenario.broker.available_data = market_types
+    assert scenario.command("place", "--tickets", str(scenario.tickets())) == 2
+    assert scenario.broker.data_requests == [("CBF7", 3, 1), ("CBF7", 3, 3)]
+    assert not scenario.broker.submitted
+    if market_types:
+        assert any(row["event"] == "quote_type" and row["data_type"] == 3 for row in scenario.audit())
+
+
+def test_acknowledgement_timeout(monkeypatch):
+    moments = iter((0, 16))
+    monkeypatch.setattr(trader, "monotonic", lambda: next(moments))
+    with pytest.raises(ValueError, match="acknowledgement missing"):
+        trader.await_status(NS(isConnected=lambda: True), NS(orderStatus=NS(status="PendingSubmit")), {"Filled"})
+
+
+def test_scheduled_placement_waits_for_target(scenario):
+    scenario.now = scenario.now.replace(hour=13, minute=55)
+    scenario.tickets()
+    diag = scenario.run / "diag_d1"
+    diag.mkdir()
+    trader.mapping.write_csv(diag / "order_ticket.csv", trader.TICKETS, [])
+    scenario.broker.isConnected = lambda: True
+
+    def advance(seconds):
+        assert not scenario.broker.submitted
+        scenario.now += timedelta(seconds=seconds)
+
+    scenario.broker.sleep = advance
+    assert scenario.command("place", "--scheduled") == 0
+    assert scenario.now.strftime("%H:%M") == "14:10"
+
+
+def test_scheduled_placement_wait_is_bounded(scenario, monkeypatch):
+    scenario.now = scenario.now.replace(hour=13, minute=50)
+    scenario.tickets()
+    scenario.broker.isConnected = lambda: True
+    scenario.broker.sleep = lambda _: None
+    ticks = iter((0, 0, 31))
+    monkeypatch.setattr(auto, "monotonic", lambda: next(ticks))
+    assert scenario.command("place", "--scheduled") == 2
+    assert not scenario.broker.submitted
+    assert "placement window" in scenario.audit()[-1]["message"]
+
+
+@pytest.mark.parametrize(("tick_types", "arrives"), [((1, 2), True), ((66, 67), False)])
+def test_stream_does_not_treat_delayed_tick_codes_as_live(monkeypatch, tick_types, arrives):
+    class Event:
+        def __iadd__(self, callback):
+            self.callback = callback
+            return self
+
+        def __isub__(self, callback):
+            assert self.callback == callback
+            self.callback = None
+            return self
+
+    class Transport:
+        def __init__(self):
+            self.wrapper = NS(tickers={})
+            self.cancelled = []
+            self._ticker = NS(bid=1, ask=2, ticks=[], marketDataType=1, updateEvent=Event())
+
+        def reqMarketDataType(self, data_type):
+            assert data_type == 1
+
+        def reqMktData(self, contract):
+            assert hash(contract) not in self.wrapper.tickers
+            return self._ticker
+
+        def sleep(self, _):
+            self._ticker.ticks = [NS(tickType=item) for item in tick_types]
+            self._ticker.updateEvent.callback(self._ticker)
+
+        def cancelMktData(self, contract):
+            self.cancelled.append(contract)
+
+    monkeypatch.setitem(sys.modules, "ib_async", NS(IB=Transport, Contract=NS, Order=NS))
+    times = iter((0, 0, 0, 2))
+    monkeypatch.setattr(ib_paper_client, "monotonic", lambda: next(times))
+    ib = ib_paper_client.make_client()
+    contract = "CSCF7"
+    ib.wrapper.tickers[hash(contract)] = "previous ticker"
+    if arrives:
+        assert ib.fresh_quote(contract, 1, 1).bid == 1
+    else:
+        with pytest.raises(TimeoutError):
+            ib.fresh_quote(contract, 1, 1)
+    assert ib.cancelled == [contract]
+
+
+def test_export_avoids_market_data_request(scenario):
+    assert scenario.command("place", "--tickets", str(scenario.tickets())) == 0
+    scenario.broker.data_requests.clear()
+    assert scenario.command("export") == 0
+    assert not scenario.broker.data_requests
+
+
+def test_duplicate_order_ref_and_fill(scenario):
+    path = scenario.tickets()
+    assert scenario.command("place", "--tickets", str(path)) == 0
+    assert scenario.command("place", "--tickets", str(path)) == 0
+    assert len(scenario.broker.submitted) == 2
+    scenario.broker.expire({"CBF7": 1, "CSCF7": 2})
+    assert scenario.command("export") == 0
+    batches = json.loads((scenario.runs.parent / "execution_ledger.json").read_text())
+    assert batches[0]["done"]
+    assert paper_auto_report.expected_positions(batches) == {"CBF7": 1, "CSCF7": -2}
+
+
+def test_requote_then_flatten_only_filled_quantity(scenario):
+    path = scenario.tickets()
+    assert scenario.command("place", "--tickets", str(path)) == 0
+    scenario.broker.expire({"CSCF7": 1})
+    scenario.next_day()
+    assert scenario.command("requote") == 0
+    assert [trade.order.totalQuantity for trade in scenario.broker.orders] == [1, 1]
+    assert all(trade.order.orderRef.endswith("-R1") for trade in scenario.broker.orders)
+    scenario.broker.expire()
+    scenario.next_day()
+    assert scenario.command("flatten") == 0
+    flatten, = scenario.broker.orders
+    assert flatten.order.orderRef.endswith("-F1")
+    assert (flatten.order.action, flatten.order.totalQuantity, flatten.order.lmtPrice, flatten.order.tif) == (
+        "BUY", 1, 1.558, "DAY")
+    scenario.broker.expire({"CSCF7": 1})
+    assert scenario.command("export") == 0
+    assert any(row.get("outcome") == "position not established" for row in scenario.audit())
+
+
+def test_exit_crosses_spread_after_requote(scenario):
+    path = scenario.tickets()
+    assert scenario.command("place", "--tickets", str(path)) == 0
+    scenario.broker.expire({"CBF7": 1, "CSCF7": 2})
+    assert scenario.command("export") == 0
+    scenario.next_day()
+    path = scenario.tickets()
+    tickets = trader.read_csv(path, trader.TICKETS)
+    for ticket, side in zip(tickets, ("SELL", "BUY")):
+        ticket.update(reason="exit", side=side)
+    scenario.write_book(path.parent, tickets, current=(1, -2), target=(0, 0), action="exit")
+    assert scenario.command("place", "--tickets", str(path)) == 0
+    scenario.broker.expire({"CBF7": 1})
+    scenario.next_day()
+    assert scenario.command("requote") == 0
+    scenario.broker.expire({"CSCF7": 1})
+    scenario.next_day()
+    assert scenario.command("flatten") == 0
+    cross, = scenario.broker.orders
+    assert (cross.order.action, cross.order.totalQuantity, cross.order.lmtPrice) == ("BUY", 1, 1.559)
+    scenario.broker.expire()
+    assert scenario.command("export") == 2
+    assert "residual exposure" in scenario.audit()[-1]["message"]
+
+
+def test_auto_cancel_only_cancels_a_tracked_order_in_session(scenario):
+    path = scenario.tickets()
+    assert scenario.command("place", "--tickets", str(path)) == 0
+    ref = scenario.broker.orders[0].order.orderRef
+    assert scenario.command("cancel", "--ticket-id", ref) == 0
+    assert scenario.command("cancel", "--ticket-id", "unknown") == 2
+    assert len(scenario.broker.cancelled) == 1
+
+
+def test_requote_cancels_any_carried_day_orders_before_replacement(scenario):
+    path = scenario.tickets()
+    assert scenario.command("place", "--tickets", str(path)) == 0
+    assert scenario.command("export", "--closing") == 2
+    scenario.next_day()
+    assert scenario.command("requote") == 0
+    assert len(scenario.broker.cancelled) == 2
+    assert all(trade.order.orderRef.endswith("-R1") for trade in scenario.broker.orders)
+
+
+def test_key_store_credential_manager(monkeypatch, tmp_path):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    key = "db-fake-test"
+    vault = NS(get_password=lambda service, account: key)
+    monkeypatch.setattr(databento_key_store, "windows_vault", lambda: vault)
+    assert databento_key_store.read_key() == key
+
+
+def test_key_store_dpapi(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    path = tmp_path / "p010" / "databento.dpapi"
+    path.parent.mkdir()
+    path.write_text("fake DPAPI ciphertext")
+    key = "db-fake-test"
+    def read(command, **kwargs):
+        assert key not in " ".join(command)
+        assert kwargs["timeout"] == 15 and kwargs["capture_output"]
+        return NS(returncode=0, stdout=key)
+    monkeypatch.setattr(databento_key_store.subprocess, "run", read)
+    assert databento_key_store.read_key() == key
+    assert not capsys.readouterr().out
+
+
+def test_missed_reject_and_entry_audit_order():
+    missed = [NS(row=dict(bar_date="2026-11-25", action="none", block_reason="johansen_reject")),
+              NS(row=dict(bar_date="2026-11-26", action="enter_long", block_reason=""))]
+    assert [(row["bar_date"], row["block_reason"]) for row in daily_signal.missed_rows(missed)] == [
+        ("2026-11-25", "johansen_reject"), ("2026-11-26", "missed_signal")]
+
+
+def test_missed_stop_remains_valid_only_for_held_lots():
+    replay = NS(roots=("CB", "CSC"), quantities=lambda _: (1, -2),
+                series={root: NS(last_marks={symbol: 1}) for root, symbol in
+                        (("CB", "CBF7"), ("CSC", "CSCF7"))},
+                _order=lambda root, symbol, qty, reason, day: NS(product=root, symbol=symbol, qty=qty))
+    actually_held = {"CBF7": 1, "CSCF7": -2}
+    historical = NS(row=dict(action="stop", bar_date=date(2026, 11, 25)), expected=actually_held)
+    result = NS(row=dict(action="none"), orders=[])
+    daily_signal.recover_missed_exit(replay, result, [historical], {})
+    assert not result.orders
+    daily_signal.recover_missed_exit(replay, result, [historical], actually_held)
+    assert result.row["action"] == "stop"
+    assert ["CBF7", "CSCF7"] == [order.symbol for order in result.orders]
+    assert [-1, 2] == [order.qty for order in result.orders]
+
+
+def test_signal_cli_catches_up_in_order_without_stale_tickets(tmp_path, monkeypatch):
+    cfg, _ = daily_signal.load_config(Path("src/config/paper/main.json"))
+    cfg.update(evaluation_start="2025-01-06", warmup_observations=0)
+    cfg["params"].update(in_sample=1, johansen_filter=False, halflife_filter_enabled=False)
+    config_path = tmp_path / "main.json"
+    config_path.write_text(json.dumps(cfg))
+
+    def estimate(model, _):
+        model._is_beta, model._is_mu, model._is_sigma = 1, log(100), 0.1
+
+    monkeypatch.setattr(daily_signal.Model, "_estimate", estimate)
+    bars = tmp_path / "bars.csv"
+    with bars.open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(daily_signal.BAR_FIELDS)
+        for day, close in [(date(2025, 1, 6), 260), (date(2025, 1, 7), 230), (date(2025, 1, 8), 201)]:
+            available = f"{day + timedelta(days=1)}T00:00:00Z"
+            for root, symbol, px in [("CB", "CBG5", close), ("CSC", "CSCG5", 2)]:
+                writer.writerow([root, symbol, f"{day}T00:00:00Z", available, available,
+                                 "2025-02-01T18:00:00Z", px, 100, "XCME", "USD"])
+    positions = tmp_path / "positions_input.csv"
+    positions.write_text("as_of,local_symbol,qty,avg_cost\n")
+    daily_signal.main(["--dated-bars", str(bars), "--config", str(config_path), "--pair", "CBCSC",
+                       "--as-of", "2025-01-10", "--since", "2025-01-08", "--since-bar", "2025-01-06",
+                       "--positions", str(positions), "--out-dir", str(tmp_path)])
+    missed = paper_auto_report.rows(tmp_path / "catchup_signal_log.csv")
+    assert [(row["bar_date"], row["action"], row["block_reason"]) for row in missed] == [
+        ("2025-01-07", "enter_short", "missed_signal"), ("2025-01-08", "exit", "")]
+    assert not paper_auto_report.rows(tmp_path / "order_ticket.csv")
+    assert (tmp_path / "paired_bar_cursor.txt").read_text().strip() == "2025-01-08"
+
+
+def test_closing_summary_reconciles_fake_broker(scenario):
+    path = scenario.tickets()
+    assert scenario.command("place", "--tickets", str(path)) == 0
+    scenario.broker.expire()
+    assert scenario.command("export", "--closing") == 0
+    (path.parent / "signal_log.csv").unlink()
+    state = json.loads((scenario.runs.parent / "execution_ledger.json").read_text())
+    assert not paper_auto_report.report(scenario.run, state)
+    summary = (scenario.run / "daily_summary.md").read_text(encoding="utf-8")
+    assert "Net liquidation 9739954 USD" in summary
+    assert "Broker minus ledger position lots: zero" in summary
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows PowerShell 5.1 phase runner")
+def test_phase_runner_with_fake_commands(tmp_path):
+    source = Path("scripts/paper/daily_auto.ps1")
+    folder = tmp_path / "scripts/paper"
+    folder.mkdir(parents=True)
+    fake_notifications = source.read_text().replace(
+        "function Send-PhaseNotification([string]$Message) {",
+        "function Send-PhaseNotification([string]$Message) {\n    return")
+    (folder / source.name).write_text(fake_notifications)
+    settings = tmp_path / "src/config/paper"
+    settings.mkdir(parents=True)
+    config = json.loads(Path("src/config/paper/automation.json").read_text())
+    config.update(repo=str(tmp_path), python=sys.executable, start_date="2025-01-01")
+    (settings / "automation.json").write_text(json.dumps(config))
+    (folder / "run_daily.ps1").write_text("param([string]$RunDate)\nWrite-Output $RunDate\n")
+    (folder / "databento_topup.py").write_text(
+        "import sys\n"
+        "from pathlib import Path\n"
+        "flag = Path('fake-quote-called')\n"
+        "if '--quote' in sys.argv and not flag.exists():\n"
+        "    flag.touch()\n"
+        "    raise SystemExit(22)\n")
+    (folder / "ingest_topup.py").write_text(
+        "import sys\nif '--last-date' in sys.argv: print('2025-01-01')\n")
+    (folder / "ib_paper_trader.py").write_text(
+        "import sys\n"
+        "from pathlib import Path\n"
+        "if sys.argv[1] == 'export':\n"
+        "    (Path(sys.argv[sys.argv.index('--run-dir') + 1]) / 'ibkr').mkdir(exist_ok=True)\n")
+    (folder / "paper_auto_report.py").write_text("print('fake snapshot or report')\n")
+    for phase in ("premarket", "preclose", "postclose"):
+        result = subprocess.run(
+            [databento_key_store.POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+             "-File", str(folder / source.name), "-Phase", phase],
+            text=True, capture_output=True, timeout=30)
+        reports = list((tmp_path / config["runs"]).glob(f"*/{phase}.log"))
+        assert result.returncode == 0, (result.stderr, [path.read_text(encoding="utf-8-sig") for path in reports])
+    log_rows = paper_auto_report.rows(tmp_path / "data/paper/automation_log.csv")
+    assert [(row["phase"], row["status"]) for row in log_rows] == [
+        ("premarket", "ok"), ("preclose", "ok"), ("postclose", "ok")]
+    premarket, = (tmp_path / config["runs"]).glob("*/premarket.log")
+    assert "Trying one day earlier" in premarket.read_text(encoding="utf-8-sig")

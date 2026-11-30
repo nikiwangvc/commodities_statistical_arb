@@ -10,6 +10,13 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import runpy
+from urllib.error import HTTPError
+
+if __package__:
+    from .databento_key_store import read_key
+else:
+    from databento_key_store import read_key
 
 BASE = Path("C:/CU/IEOR 4511/pdf14_collection_work")
 ROOTS = ("CB", "CSC", "ZO")
@@ -112,12 +119,33 @@ def build_quote(tasks, key, api, start, end):
     return {"tasks": quoted, "quoted_total_usd": sum(t.get("cost_usd", 0) for t in quoted)}
 
 
+def stored_download():
+    """Run the existing downloader with a credential passed only in memory."""
+    sys.path.insert(0, str(BASE))
+    sys.argv = [str(BASE / "download_databento_plan.py"), *sys.argv[2:]]
+    original = getpass.getpass
+    try:
+        key = read_key()
+        getpass.getpass = lambda _prompt: key
+        runpy.run_path(sys.argv[0], run_name="__main__")
+    except Exception as error:
+        if re.search(r"returned HTTP 422\b", str(error)):
+            print("Top-up metadata became unavailable (422) before download.", file=sys.stderr)
+            raise SystemExit(22) from None
+        raise SystemExit("Stored-key download failed. Check the acquisition manifest before retrying.") from None
+    except SystemExit:
+        raise SystemExit("Stored-key download failed. Check the acquisition manifest before retrying.") from None
+    finally:
+        getpass.getpass = original
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--quote", action="store_true")
     mode.add_argument("--execute", action="store_true")
     parser.add_argument("--budget", type=float, default=CAP)
+    parser.add_argument("--key-from-store", action="store_true")
     scope_args(parser)
     args = parser.parse_args()
     try:
@@ -135,21 +163,41 @@ def main():
     if args.quote:
         plan = request_plan(start, end, roots)
         if quote_path.exists():
+            if args.key_from_store:
+                print(f"Reuse quote {quote_path}")
+                return
             raise SystemExit(f"Reviewed quote already exists at {quote_path}")
         try:
             write_new(plan_path, plan)
         except FileExistsError:
             if read(plan_path) != plan:
                 raise SystemExit(f"Existing plan differs at {plan_path}") from None
-        key = getpass.getpass("Databento API key (hidden; memory only): ").strip()
+        key = read_key() if args.key_from_store else getpass.getpass("Databento API key (hidden; memory only): ").strip()
         if not key.startswith("db-") or any(c.isspace() for c in key):
             raise SystemExit("Invalid API key format")
-        quote = build_quote(plan["tasks"], key, api, start, end)
+        try:
+            quote = build_quote(plan["tasks"], key, api, start, end)
+        except Exception as error:
+            if not args.key_from_store:
+                raise
+            if (isinstance(error, HTTPError) and error.code == 422
+                    or re.search(r"\b422\b", str(error))):
+                print("Top-up quote unavailable (422).", file=sys.stderr)
+                raise SystemExit(22) from None
+            raise SystemExit("Top-up quote failed.") from None
         quote["request_plan_sha256"] = sha(plan_path)
+        if args.key_from_store:
+            unavailable = {"empty", "quoted_empty", "no_data"}
+            if any(task["status"] in unavailable or re.search(r"\b422\b", str(task.get("error", "")))
+                   for task in quote["tasks"]):
+                print("Top-up quote contains an unavailable request.", file=sys.stderr)
+                raise SystemExit(22)
+            if any(task["status"] != "quoted_nonempty" for task in quote["tasks"]):
+                raise SystemExit("Top-up quote failed.")
         write_new(quote_path, quote)
         for task in quote["tasks"]:
             print(task["root"], task["request"]["schema"], task["status"], task.get("record_count"),
-                  task.get("cost_usd"), task.get("error", ""))
+                  task.get("cost_usd"), "" if args.key_from_store else task.get("error", ""))
         print(f"Quote total USD {quote['quoted_total_usd']:.6f}; {quote_path}")
         return
 
@@ -169,10 +217,20 @@ def main():
     except FileExistsError:
         if read(execution_path) != plan:
             raise SystemExit("Existing execution plan differs from reviewed quote") from None
-    subprocess.run([sys.executable, "-B", str(BASE / "download_databento_plan.py"),
-                    "--plan", str(execution_path), "--execute", "--max-cost-usd", str(args.budget)],
-                   check=True)
+    downloader = ([str(Path(__file__).resolve()), "--stored-download"] if args.key_from_store
+                  else [str(BASE / "download_databento_plan.py")])
+    try:
+        subprocess.run([sys.executable, "-B", *downloader,
+                        "--plan", str(execution_path), "--execute", "--max-cost-usd", str(args.budget)],
+                       check=True, timeout=480)
+    except subprocess.CalledProcessError as error:
+        if args.key_from_store and error.returncode == 22:
+            raise SystemExit(22) from None
+        raise
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["--stored-download"]:
+        stored_download()
+    else:
+        main()

@@ -166,6 +166,22 @@ try {
         $bookDir = "$runDir/$book"
         $arguments = @('--dated-bars', $bars, '--config', "src/config/paper/$book.json",
                        '--pair', 'CBCSC', '--as-of', $RunDate, '--out-dir', $bookDir) + $incremental
+        $previous = Get-ChildItem data/paper/runs -Directory |
+            Where-Object { $_.Name -match '^\d{4}-\d{2}-\d{2}$' -and $_.Name -lt $RunDate } |
+            Sort-Object Name -Descending |
+            Where-Object { (Test-Path -LiteralPath "$($_.FullName)/run_summary.md") -and
+                           (Test-Path -LiteralPath "$($_.FullName)/$book/signal_log.csv") } |
+            Select-Object -First 1
+        if ($previous) {
+            $arguments += @('--since', $previous.Name)
+            $cursorPath = Join-Path $previous.FullName "$book/paired_bar_cursor.txt"
+            $cursor = if (Test-Path -LiteralPath $cursorPath) {
+                (Get-Content -Raw -LiteralPath $cursorPath).Trim()
+            } else {
+                (Import-Csv (Join-Path $previous.FullName "$book/signal_log.csv")).bar_date
+            }
+            if ($cursor) { $arguments += @('--since-bar', $cursor) }
+        }
         if ($book -eq 'main') {
             $arguments += @('--positions', $mainPositions, '--diagnostic-positions', $diagPositions)
             if (Test-Path -LiteralPath $diagPending) { $arguments += @('--diagnostic-pending-orders', $diagPending) }
@@ -214,6 +230,11 @@ try {
             $summary += "- Shadow entry signal $($signal.shadow_entry_bar_date), run $($signal.shadow_entry_run_date), model fill $($signal.shadow_entry_fill_date), z $($signal.shadow_entry_z), evaluation eligible $($signal.shadow_evaluation_eligible)"
         }
         $summary += @("- Reconciliation $status", '')
+        if (Test-Path -LiteralPath "$bookDir/catchup_signal_log.csv") {
+            foreach ($missed in (Import-Csv "$bookDir/catchup_signal_log.csv")) {
+                $summary += "- Catch-up $($missed.bar_date) action $($missed.action), reason $($missed.block_reason)"
+            }
+        }
     }
     $summary | Set-Content -Encoding utf8 "$runDir/run_summary.md"
     Write-Output "$runDir/run_summary.md"

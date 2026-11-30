@@ -94,6 +94,10 @@ def eligible(root, bars, histories, daily_path, legacy):
     return good, audit
 
 
+class DailyDataUnavailable(ValueError):
+    """The requested range lacks one or more expected daily bars."""
+
+
 def append_checked(root, old, new, start, end, closed_dates=()):
     old = old.assign(**{KEY[1]: utc(old[KEY[1]])})
     new = new.assign(**{KEY[1]: utc(new[KEY[1]])})
@@ -117,7 +121,7 @@ def append_checked(root, old, new, start, end, closed_dates=()):
     expected = pd.bdate_range(lo, hi, inclusive="left").difference(pd.to_datetime([*HOLIDAYS, *closed_dates], utc=True))
     missing = expected.difference(pd.DatetimeIndex(new[KEY[1]].unique()))
     if len(missing):
-        raise ValueError(f"{root}: missing product weekdays {missing.strftime('%Y-%m-%d').tolist()}")
+        raise DailyDataUnavailable(f"{root}: missing product weekdays {missing.strftime('%Y-%m-%d').tolist()}")
     append = new[new[KEY[1]].gt(seam)]
     return append, {"overlap_rows": len(a), "appended_rows": len(append),
                     "last_eligible_date": str(new[KEY[1]].max().date())}
@@ -278,6 +282,7 @@ if __name__ == "__main__":
     topup.scope_args(parser)
     parser.add_argument("--closed-date", type=date.fromisoformat, action="append", default=[],
                         help="Verified closed weekday for all selected products; repeat as needed")
+    parser.add_argument("--automation", action="store_true", help="Exit 22 when requested daily bars are missing")
     args = parser.parse_args()
     if args.current_bars:
         print(topup.current_bars(topup.BASE))
@@ -286,4 +291,10 @@ if __name__ == "__main__":
     else:
         start, end, roots = topup.scope(args)
         _, _, execution = topup.paths(topup.BASE, start, end, roots)
-        ingest(topup.BASE, execution, start, end, roots, [day.isoformat() for day in args.closed_date])
+        try:
+            ingest(topup.BASE, execution, start, end, roots, [day.isoformat() for day in args.closed_date])
+        except DailyDataUnavailable as error:
+            if not args.automation:
+                raise
+            print(error, file=sys.stderr)
+            raise SystemExit(22) from None
