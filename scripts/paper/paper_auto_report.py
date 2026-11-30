@@ -139,10 +139,17 @@ def report(run, batches, phase_error=None):
     if opening and nav and opening[0]["Currency"] == nav[0]["Currency"]:
         nav_change = Decimal(nav[0]["NetLiquidation"]) - Decimal(opening[0]["NetLiquidation"])
         lines.append(f"- Net liquidation change since pre-close export: {nav_change} {nav[0]['Currency']}")
-    lines.extend(["", "## Refusals and errors", ""])
     audit = run / "ibkr_paper.jsonl"
     events = {"failure", "response_error", "broker_message", "position_residual", "entry_outcome"}
     entries = [json.loads(line) for line in audit.read_text(encoding="utf-8").splitlines()] if audit.exists() else []
+    delayed_quotes = [entry for entry in entries if entry["event"] == "quote_type"
+                      and entry.get("outcome") == "delayed quote used"]
+    if delayed_quotes:
+        lines.extend(["", "## Market data", ""])
+        for entry in delayed_quotes:
+            lines.append(f"- {entry['symbol']} · delayed quote used · IBKR type {entry['data_type']} · "
+                         f"{entry['quote_timestamp']} ({entry['timestamp_source']})")
+    lines.extend(["", "## Refusals and errors", ""])
     for entry in entries:
         if entry["event"] in events:
             value = entry.get("message") or entry.get("outcome") or str(entry)

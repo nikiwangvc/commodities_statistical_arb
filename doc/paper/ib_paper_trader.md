@@ -13,6 +13,14 @@ Log in to TWS in Paper Trading mode. Open **Global Configuration > API > Setting
 
 ## Daily sequence
 
+The paper account has no real-time CME dairy subscription. The trader tries
+live data first, then requests IBKR delayed data when live quotes are
+unavailable. Midpoints use the received bid and ask, which may be up to
+15 minutes stale. The audit records “delayed quote used” with the IBKR data
+type and receipt timestamp. After subscribing, verify live data in TWS and
+set `allow_delayed_quotes` to `false` in `src/config/paper/automation.json`
+to require live quotes for automated placement, manual requotes and midpoint flattening.
+
 Set the run date and book. Prepare the dated bars and both books' `positions_input.csv` snapshots as in the [paper runbook](ibkr_runbook.md). Keep each book's original ticket, signal, and position input together, including any GTC tickets that may fill in a later session.
 
 ```powershell
@@ -49,7 +57,7 @@ Copy-Item "$bookDir/signal_log.csv","$bookDir/order_ticket.csv" "$ibkrDir/diag_d
 
 ## November 30 Amendment 1
 
-Use the [Monday checklist](monday_20261130_checklist.md) for the close decision. The November 25 CB midpoint requote has already been used. If the same mapped CB order still has zero fills, use `flatten --preview`, then `flatten --yes` with client ID 0 and the run directory for D1. Type `yes` at the prompt after verifying the session. The command confirms CB cancellation and zero fills before sending a single BUY 2 CSCF7 LMT DAY at the live midpoint rounded to the 0.001 tick. A CB fill, a position other than short two CSCF7, an existing FLAT ticket, or a missing current quote stops the workflow. If cancellation succeeds and submission cannot be confirmed, use TWS and the audit with Pu to resolve the remaining short.
+Use the [Monday checklist](monday_20261130_checklist.md) for the close decision. The November 25 CB midpoint requote has already been used. If the same mapped CB order still has zero fills, use `flatten --preview`, then `flatten --yes` with client ID 0 and the run directory for D1. Type `yes` at the prompt after verifying the session. The command confirms CB cancellation and zero fills before sending a single BUY 2 CSCF7 LMT DAY at the quoted midpoint rounded to the 0.001 tick. A CB fill, a position other than short two CSCF7, an existing FLAT ticket, or a missing two-sided quote stops the workflow. If cancellation succeeds and submission cannot be confirmed, use TWS and the audit with Pu to resolve the remaining short.
 
 `ibkr_paper.jsonl` records the quote, timestamps, cancel and submit results. `flatten_ticket.csv` preserves the midpoint and limit for reconciliation. Acknowledgement leaves the BUY order working until it fills or expires. Run the checklist's offline reconciliation against the closing export to verify quantities, executions and any residual CSC exposure.
 
@@ -75,7 +83,7 @@ Both tickets should show as duplicates while their original orders are working. 
 & $py -B $trader export --run-dir $runDir --manual-map $manual
 ```
 
-Client ID 0 lets TWS bind the selected manual order. Binding can change its exchange queue priority. If TWS fails to bind a mobile order or a live bid and ask are unavailable, stop and check the original order in TWS. Requote waits for cancellation acknowledgement, verifies the last fill count and sends the outstanding lots once under the `-R1` reference. Export and reconciliation link that replacement back to the original ticket. [IBKR order binding](https://interactivebrokers.github.io/tws-api/modifying_orders.html)
+Client ID 0 lets TWS bind the selected manual order. Binding can change its exchange queue priority. If TWS fails to bind a mobile order or a two-sided quote is unavailable, stop and check the original order in TWS. Requote waits for cancellation acknowledgement, verifies the last fill count and sends the outstanding lots once under the `-R1` reference. Export and reconciliation link that replacement back to the original ticket. [IBKR order binding](https://interactivebrokers.github.io/tws-api/modifying_orders.html)
 
 To cancel a still-working replacement, run the following with its actual ticket ID and the client ID that placed it.
 

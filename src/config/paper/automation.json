@@ -14,10 +14,15 @@
     "preclose_start": "16:15",
     "postclose": "17:30"
   },
+<<<<<<< HEAD
   "closed_dates": [
     "2026-11-26",
     "2026-11-27"
   ],
+=======
+  "closed_dates": ["2026-11-26", "2026-11-27"],
+  "allow_delayed_quotes": true,
+>>>>>>> CPuwell/cb-csc-paper-daily
   "quote_timeout_seconds": 6,
   "session_wait_seconds": 7200
 }
