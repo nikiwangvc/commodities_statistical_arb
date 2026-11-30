@@ -7,14 +7,17 @@
   "client_id": 77,
   "start_date": "2026-12-01",
   "timezone": "Eastern Standard Time",
-  "hours_note": "Verify against the TWS CME dairy trading hours",
+  "hours_note": "Verified 2026-11-30 in TWS: CB regular session 08:30-16:00 CT = 09:30-17:00 ET; CB market data is delayed (up to 15 min)",
   "schedule": {
-    "premarket": "09:30",
+    "premarket": "09:00",
     "preclose": "dynamic",
-    "preclose_start": "13:55",
-    "postclose": "15:30"
+    "preclose_start": "16:15",
+    "postclose": "17:30"
   },
-  "closed_dates": ["2026-11-26", "2026-11-27"],
+  "closed_dates": [
+    "2026-11-26",
+    "2026-11-27"
+  ],
   "quote_timeout_seconds": 6,
   "session_wait_seconds": 7200
 }
