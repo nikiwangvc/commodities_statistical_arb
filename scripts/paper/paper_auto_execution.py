@@ -330,7 +330,7 @@ class Ledger:
                 raise ValueError(f"{ref}: duplicate broker or submission intent")
             bid, ask, _ = session.quote(contract, live=True)
             if not bid or not ask or bid > ask:
-                raise ValueError("No usable two-sided live quote")
+                raise ValueError("No usable two-sided quote")
             cross = stage == 3 and not batch["entry"]
             if cross:
                 buy = ticket["side"] == "BUY"

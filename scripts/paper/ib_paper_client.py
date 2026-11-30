@@ -37,6 +37,13 @@ def make_client():
             self.wrapper.tickers.pop(hash(contract), None)
             ticker = self.reqMktData(contract)
             sides = {}
+            unavailable = False
+            request_id = self.wrapper.ticker2ReqId["mktData"][ticker]
+
+            def record_error(req_id, code, message, _):
+                nonlocal unavailable
+                if req_id == request_id and code == 354:
+                    unavailable = True
 
             def record_ticks(updated):
                 for tick in updated.ticks:
@@ -46,16 +53,21 @@ def make_client():
                         sides["ask"] = tick.tickType
 
             ticker.updateEvent += record_ticks
+            self.errorEvent += record_error
             expected = {"bid": 1, "ask": 2} if data_type == 1 else {"bid": 66, "ask": 67}
+            accepted_types = {1} if data_type == 1 else {3, 4}
             try:
                 deadline = monotonic() + seconds
                 while monotonic() < deadline:
                     self.sleep(min(0.2, max(0, deadline - monotonic())))
-                    if (ticker.marketDataType == data_type and sides == expected
+                    if unavailable:
+                        raise TimeoutError("IBKR error 354: market data is not subscribed")
+                    if (ticker.marketDataType in accepted_types and sides == expected
                             and 0 < ticker.bid <= ticker.ask < 1e20):
                         return ticker
                 raise TimeoutError("No two-sided quote within the market-data timeout")
             finally:
+                self.errorEvent -= record_error
                 ticker.updateEvent -= record_ticks
                 self.cancelMktData(contract)
 

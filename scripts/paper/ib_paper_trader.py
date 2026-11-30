@@ -244,31 +244,41 @@ class Session:
         return self.contracts[symbol]
 
     def quote(self, contract, *, live=False):
-        if getattr(self.args, "auto", False):
-            for data_type in (1, 3):
-                self.auto_guard()
-                try:
-                    row = self.request("fresh_quote", contract, self.auto_config["quote_timeout_seconds"],
+        config = self.auto_config if getattr(self.args, "auto", False) else automation.settings()[0]
+        for data_type in (1, 3):
+            try:
+                if hasattr(self.ib, "fresh_quote"):
+                    row = self.request("fresh_quote", contract, config["quote_timeout_seconds"],
                                        data_type, request=dict(symbol=contract.localSymbol, data_type=data_type))
-                except TimeoutError:
+                else:
+                    self.request("reqMarketDataType", data_type, request=data_type)
+                    rows = self.request("reqTickers", contract, request=contract.localSymbol)
+                    if len(rows) != 1:
+                        continue
+                    row = rows[0]
+            except Exception as error:
+                if isinstance(error, TimeoutError) or getattr(error, "code", None) == 354:
                     continue
-                self.log("quote_type", symbol=contract.localSymbol, data_type=row.marketDataType,
-                         bid=row.bid, ask=row.ask, last=row.last)
-                if live and row.marketDataType != 1:
-                    raise ValueError(f"{contract.localSymbol}: delayed-only quote, refused placement")
-                return price(row.bid), price(row.ask), price(row.last)
-            raise TimeoutError(f"{contract.localSymbol}: neither live nor delayed quote arrived")
-        rows = self.request("reqTickers", contract, request=contract.localSymbol,
-                            describe=lambda rows: [
-                                dict(bid=row.bid, ask=row.ask, last=row.last,
-                                     broker_time=getattr(row, "time", None),
-                                     market_data_type=getattr(row, "marketDataType", None)) for row in rows])
-        if len(rows) != 1:
-            raise ValueError(f"{contract.localSymbol}: missing broker quote")
-        row = rows[0]
-        if live and getattr(row, "marketDataType", 1) != 1:
-            raise ValueError(f"{contract.localSymbol}: flatten requires live market data")
-        return price(row.bid), price(row.ask), price(row.last)
+                raise
+            actual_type = getattr(row, "marketDataType", data_type)
+            delayed = actual_type in {3, 4}
+            if actual_type not in {1, 3, 4}:
+                continue
+            bid, ask, last = price(row.bid), price(row.ask), price(row.last)
+            if not ((bid and ask and bid <= ask) or (last and not live)):
+                continue
+            stamp = getattr(row, "time", None)
+            accepted = not (live and delayed and not config["allow_delayed_quotes"])
+            self.log("quote_type", symbol=contract.localSymbol, data_type=actual_type,
+                     quote_timestamp=stamp or datetime.now(timezone.utc).isoformat(),
+                     timestamp_source="IBKR API receipt" if stamp else "local receipt",
+                     outcome="delayed quote used" if delayed and accepted else
+                             "quote used" if accepted else "delayed quote refused",
+                     bid=bid, ask=ask, last=last)
+            if not accepted:
+                raise ValueError(f"{contract.localSymbol}: delayed-only quote, refused placement")
+            return bid, ask, last
+        raise TimeoutError(f"{contract.localSymbol}: neither live nor delayed quote arrived")
 
     def intents(self):
         return {row["ref"] for line in self.path.read_text(encoding="utf-8").splitlines()
@@ -647,7 +657,7 @@ def execute(session, ticket_path, tickets, confirm):
     check_positions(session, ticket_path, tickets, positions, fills, working)
     confirm("At the close of the first session on which both legs traded, type yes to requote: ")
     # Refresh the market before sacrificing the original order.
-    bid, ask, _ = session.quote(contract)
+    bid, ask, _ = session.quote(contract, live=True)
     if not bid or not ask or bid > ask:
         raise ValueError("Requote requires a valid current bid and ask")
     mid = (bid + ask) / 2

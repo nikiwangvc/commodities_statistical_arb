@@ -22,7 +22,15 @@ The pre-close task targets 20 minutes before the broker-reported close.
 If the session closes too early for the default trigger, adjust the trigger
 time in config and run the installer again.
 
-Supervise the first day. Verify the premarket signal logs, the live quote and
+The paper account has no real-time CME dairy subscription. The trader tries
+live data first and falls back to delayed bid and ask, which can be up to
+15 minutes stale. The midpoint uses the received bid and ask. The audit
+and daily summary record “delayed quote used”, the IBKR data type and
+the receipt timestamp. After subscribing, verify live quotes in TWS and set
+`allow_delayed_quotes` to `false` in `src/config/paper/automation.json` to
+require live data for automated placement, manual requotes and midpoint flattening.
+
+Supervise the first day. Verify the premarket signal logs, the quote type and
 DAY limits in the pre-close audit, and the closing export and residuals in
 `data/paper/runs/<date>/daily_summary.md`. Each run also has phase logs and
 `ibkr_paper.jsonl`. Task outcomes append to `data/paper/automation_log.csv`.

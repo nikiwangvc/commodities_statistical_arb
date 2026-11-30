@@ -87,6 +87,9 @@ class FakeIB:
     def reqTickers(self, contract):
         return [self.quote if not contract.localSymbol.startswith("CSC") else NS(bid=1.556, ask=1.559, last=1.558)]
 
+    def reqMarketDataType(self, data_type):
+        self.market_data_type = data_type
+
     def placeOrder(self, contract, order):
         order.orderId, order.permId, order.clientId = 100 + len(self.submitted), 800, self.client_id
         result = self.trade(contract, order)
@@ -189,6 +192,30 @@ class TraderTests(unittest.TestCase):
         self.assertLess([row["event"] for row in log].index("cancel_result"),
                         [row["event"] for row in log].index("submit_intent"))
         self.assertTrue((self.run_dir / trader.FLAT_TICKET).exists())
+
+    def test_flatten_preview_falls_back_to_delayed_data(self):
+        _, args = self.flatten_setup()
+        requests = []
+
+        class NotSubscribed(Exception):
+            code = 354
+
+        def snapshot(contract):
+            requests.append(self.ib.market_data_type)
+            if self.ib.market_data_type == 1:
+                raise NotSubscribed("API error 354")
+            return [NS(bid=1.556, ask=1.559, last=1.558, marketDataType=3,
+                       time="2026-11-30T19:08:00+00:00")]
+
+        self.ib.reqTickers = snapshot
+        output = self.invoke("flatten", "--preview", "--client-id", "0", *args)
+        self.assertIn("BUY 2 CSCF7 LMT 1.558 DAY", output)
+        self.assertEqual(requests, [1, 3])
+        self.assertEqual(self.ib.submitted, [])
+        self.assertEqual(self.ib.cancelled, [])
+        log = [json.loads(line) for line in (self.run_dir / "ibkr_paper.jsonl").read_text().splitlines()]
+        quote, = [row for row in log if row.get("outcome") == "delayed quote used"]
+        self.assertEqual(quote["quote_timestamp"], "2026-11-30T19:08:00+00:00")
 
     def test_flatten_reconciliation_confirms_broker_is_flat(self):
         _, args = self.flatten_setup()

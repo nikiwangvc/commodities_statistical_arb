@@ -61,7 +61,7 @@ class Broker(FakeIB):
 def scenario(tmp_path, monkeypatch):
     class Scenario:
         now = datetime(2026, 12, 1, 14, 10, tzinfo=auto.ET)
-        config = dict(client_id=77, start_date="2026-12-01",
+        config = dict(client_id=77, start_date="2026-12-01", allow_delayed_quotes=True,
                       quote_timeout_seconds=3, session_wait_seconds=30)
         runs = tmp_path / "runs"
         stop = tmp_path / "STOP"
@@ -186,12 +186,44 @@ def test_regular_session_boundaries(scenario, hour, minute, closed, code):
 
 @pytest.mark.parametrize("market_types", [{3}, set()])
 def test_quote_timeout_falls_back_then_refuses_placement(scenario, market_types):
+    scenario.config["allow_delayed_quotes"] = False
     scenario.broker.available_data = market_types
     assert scenario.command("place", "--tickets", str(scenario.tickets())) == 2
     assert scenario.broker.data_requests == [("CBF7", 3, 1), ("CBF7", 3, 3)]
     assert not scenario.broker.submitted
     if market_types:
         assert any(row["event"] == "quote_type" and row["data_type"] == 3 for row in scenario.audit())
+
+
+@pytest.mark.parametrize("delayed_type", [3, 4])
+def test_error_354_falls_back_to_delayed_placement_and_summary(scenario, delayed_type):
+    broker = scenario.broker
+    broker.available_data = {3}
+    original = broker.fresh_quote
+    stamp = "2026-12-01T19:10:00+00:00"
+
+    class NotSubscribed(Exception):
+        code = 354
+
+    def quote(contract, seconds, data_type):
+        if data_type == 1:
+            broker.data_requests.append((contract.localSymbol, seconds, data_type))
+            raise NotSubscribed("API error 354")
+        result = original(contract, seconds, data_type)
+        result.marketDataType, result.time = delayed_type, stamp
+        return result
+
+    broker.fresh_quote = quote
+    path = scenario.tickets()
+    assert scenario.command("place", "--tickets", str(path)) == 0
+    assert [item[2] for item in broker.data_requests] == [1, 3, 1, 3]
+    assert len(broker.submitted) == 2
+    delayed = [row for row in scenario.audit() if row.get("outcome") == "delayed quote used"]
+    assert [(row["data_type"], row["quote_timestamp"]) for row in delayed] == [(delayed_type, stamp)] * 2
+    (path.parent / "signal_log.csv").unlink()
+    paper_auto_report.report(scenario.run, [])
+    summary = (scenario.run / "daily_summary.md").read_text(encoding="utf-8")
+    assert f"delayed quote used · IBKR type {delayed_type} · {stamp}" in summary
 
 
 def test_acknowledgement_timeout(monkeypatch):
@@ -230,8 +262,16 @@ def test_scheduled_placement_wait_is_bounded(scenario, monkeypatch):
     assert "placement window" in scenario.audit()[-1]["message"]
 
 
-@pytest.mark.parametrize(("tick_types", "arrives"), [((1, 2), True), ((66, 67), False)])
-def test_stream_does_not_treat_delayed_tick_codes_as_live(monkeypatch, tick_types, arrives):
+@pytest.mark.parametrize(("requested", "reported", "tick_types", "error", "arrives"), [
+    (1, 1, (1, 2), None, True),
+    (1, 1, (66, 67), None, False),
+    (3, 3, (66, 67), None, True),
+    (3, 4, (66, 67), None, True),
+    (1, 1, (), 354, False),
+])
+def test_stream_matches_tick_types_and_handles_subscription_errors(
+    monkeypatch, requested, reported, tick_types, error, arrives
+):
     class Event:
         def __iadd__(self, callback):
             self.callback = callback
@@ -243,19 +283,28 @@ def test_stream_does_not_treat_delayed_tick_codes_as_live(monkeypatch, tick_type
             return self
 
     class Transport:
+        class Ticker:
+            bid, ask, marketDataType = 1, 2, 1
+
         def __init__(self):
-            self.wrapper = NS(tickers={})
+            self.wrapper = NS(tickers={}, ticker2ReqId={"mktData": {}})
+            self.errorEvent = Event()
             self.cancelled = []
-            self._ticker = NS(bid=1, ask=2, ticks=[], marketDataType=1, updateEvent=Event())
+            self._ticker = self.Ticker()
+            self._ticker.updateEvent = Event()
+            self._ticker.marketDataType = reported
 
         def reqMarketDataType(self, data_type):
-            assert data_type == 1
+            assert data_type == requested
 
         def reqMktData(self, contract):
             assert hash(contract) not in self.wrapper.tickers
+            self.wrapper.ticker2ReqId["mktData"][self._ticker] = 1
             return self._ticker
 
         def sleep(self, _):
+            if error:
+                self.errorEvent.callback(1, error, "Not subscribed", None)
             self._ticker.ticks = [NS(tickType=item) for item in tick_types]
             self._ticker.updateEvent.callback(self._ticker)
 
@@ -269,10 +318,10 @@ def test_stream_does_not_treat_delayed_tick_codes_as_live(monkeypatch, tick_type
     contract = "CSCF7"
     ib.wrapper.tickers[hash(contract)] = "previous ticker"
     if arrives:
-        assert ib.fresh_quote(contract, 1, 1).bid == 1
+        assert ib.fresh_quote(contract, 1, requested).bid == 1
     else:
-        with pytest.raises(TimeoutError):
-            ib.fresh_quote(contract, 1, 1)
+        with pytest.raises(TimeoutError, match="354" if error else "timeout"):
+            ib.fresh_quote(contract, 1, requested)
     assert ib.cancelled == [contract]
 
 
