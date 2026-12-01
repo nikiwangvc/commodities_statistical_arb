@@ -1,0 +1,5 @@
+version,entry_z,jump_filter,candidate_signals,blocked_signals,allowed_signals
+V1_baseline,2.0,False,14,0,14
+V2_jump_filter,2.0,True,14,1,13
+V3_entry_1_5,1.5,True,9,1,8
+V4_entry_2_5,2.5,True,4,0,4

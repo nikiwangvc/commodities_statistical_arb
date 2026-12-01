@@ -1,0 +1,2 @@
+data_date,recorded_at_utc,ct_close,zo_close,hedge_ratio,zscore,candidate_signal,jump_filter,status,data_source,execution
+2026-11-30,2026-12-01T03:44:42.646321+00:00,84.69999694824219,372.75,0.034902638913725824,1.0925114739565684,NO_ENTRY,False,NO_ENTRY,Yahoo Finance continuous futures,NONE
