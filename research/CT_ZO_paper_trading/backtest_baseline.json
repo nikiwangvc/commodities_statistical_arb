@@ -1,0 +1,45 @@
+{
+  "status": "native_engine_completed",
+  "pair": "CT_ZO",
+  "diagnostic_only": true,
+  "not_executable_dated_contract_pnl": true,
+  "engine_equity_observations": 812,
+  "engine_end_vs_initial_cash": 0.04500731999999985,
+  "engine_metrics": {
+    "start": "2023-01-04",
+    "end": "2026-04-10",
+    "n_days": 812,
+    "total_return": 0.045007,
+    "cagr": 0.013773,
+    "ann_vol": 0.044188,
+    "sharpe": 0.3316,
+    "sortino": 0.2409,
+    "max_drawdown": -0.077622,
+    "calmar": 0.1774,
+    "n_trades": 12,
+    "n_win": 9,
+    "n_loss": 3,
+    "win_rate": 0.75,
+    "avg_win": 15332.2289,
+    "avg_loss": -30807.9633,
+    "profit_factor": 1.493,
+    "avg_holding_days": 28.25,
+    "nt_stats_returns": {
+      "Returns Volatility (252 days)": 0.03306482478221535,
+      "Average (Return)": 3.9556506943562695e-05,
+      "Average Loss (Return)": -0.005601728641942475,
+      "Average Win (Return)": 0.014513721645405998,
+      "Sharpe Ratio (252 days)": 0.30147565624298844,
+      "Sortino Ratio (252 days)": 0.4123491242797134,
+      "Profit Factor": 1.5545617333266435,
+      "Risk Return Ratio": 0.018991181256165345
+    },
+    "nt_stats_general": {
+      "Long Ratio": 0.5
+    },
+    "lag_name": "CT_ZO_ORIGINAL_ENGINE",
+    "assets": "CT/ZO"
+  },
+  "completed_trades_extracted": 12,
+  "warning": "ORIGINAL ENGINE USES SYNTHETIC PER-SYMBOL FUTURES, NOT EXPIRY-SPECIFIC CONTRACTS. ENGINE PNL IS NOT VERIFIED REAL DATED-FUTURES PNL."
+}
