@@ -106,15 +106,22 @@ for _, row in df.iterrows():
     reason = ""
     candidate_size = None
 
-    if pd.isna(z) or not math.isfinite(float(z)):
-        decision = "INVALID_SIGNAL"
+    if position != 0 and large_jump:
+        reason = "UNVERIFIED_PRICE_JUMP"
+        pending = ("EXIT", 0, None, reason)
+        decision = "EXIT_NEXT_SESSION"
+
+    elif pd.isna(z) or not math.isfinite(float(z)):
+        decision = (
+            "POSITION_REVIEW" if position != 0
+            else "INVALID_SIGNAL"
+        )
+        reason = "INVALID_ZSCORE"
 
     elif position != 0:
         days_held = (date - entry_date).days
 
-        if large_jump:
-            reason = "UNVERIFIED_PRICE_JUMP"
-        elif abs(z) >= STOP_Z:
+        if abs(z) >= STOP_Z:
             reason = "STOP_Z"
         elif days_held >= MAX_HOLD_DAYS:
             reason = "MAX_HOLD"
@@ -189,6 +196,7 @@ summary = {
     "latest_market_date": out.iloc[-1]["date"],
     "latest_decision": out.iloc[-1]["decision"],
     "latest_position_state": int(position),
+    "pending_hypothetical_action": pending[0] if pending else None,
     "broker_orders_submitted": 0,
     "execution_ready": False,
 }
@@ -197,7 +205,7 @@ summary = {
     json.dumps(summary, indent=2)
 )
 
-print("\n=== CT/ZO STRATEGY ENGINE V2 ===")
+print("\n=== CT/ZO STRATEGY ENGINE V3 ===")
 print(json.dumps(summary, indent=2))
 
 print("\n=== DECISION COUNTS ===")
