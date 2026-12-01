@@ -1,0 +1,11 @@
+{
+  "scenario": "RESEARCH_ONLY_1_5X",
+  "historical_entry_decisions": 5,
+  "historical_exit_decisions": 5,
+  "hypothetical_entries": 5,
+  "latest_market_date": "2026-11-30",
+  "latest_decision": "NO_ENTRY",
+  "latest_position_state": 0,
+  "broker_orders_submitted": 0,
+  "execution_ready": false
+}

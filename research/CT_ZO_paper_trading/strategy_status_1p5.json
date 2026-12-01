@@ -1,0 +1,12 @@
+{
+  "latest_market_date": "2026-11-30",
+  "latest_zscore": 0.7695612177882233,
+  "signal": "NO_ENTRY",
+  "decision": "NO_ENTRY",
+  "reason": "",
+  "position_state": 0,
+  "sizing_eligible": true,
+  "pending_hypothetical_action": null,
+  "broker_order_ready": false,
+  "orders_submitted": 0
+}

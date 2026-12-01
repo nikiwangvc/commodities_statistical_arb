@@ -1,0 +1,2 @@
+recorded_at_utc,market_date,strategy_version,zscore,signal,decision,reason,hypothetical_position,execution_status
+2026-12-01T08:26:45.587867+00:00,2026-11-30,CT_ZO_V3_RESEARCH,0.7695612177882233,NO_ENTRY,NO_ENTRY,,0,NOT_EXECUTED

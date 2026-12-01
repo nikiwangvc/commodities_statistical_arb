@@ -85,7 +85,7 @@ for i in range(WINDOW + 1, len(df)):
 
     if prev_z > ENTRY_Z and EXIT_Z < z < ENTRY_Z:
         signals[i] = "SHORT_CANDIDATE"
-    elif prev_z < -ENTRY_Z and -ENTRY_Z > z >= -ENTRY_Z:
+    elif prev_z < -ENTRY_Z and -ENTRY_Z < z < -EXIT_Z:
         signals[i] = "LONG_CANDIDATE"
 
 df["candidate_signal"] = signals

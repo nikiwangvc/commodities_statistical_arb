@@ -1,0 +1,18 @@
+{
+  "run_at_ny": "2026-12-01T03:34:54.595558-05:00",
+  "last_signal_date": "2026-11-30",
+  "strategy": "CT_ZO_V3_RESEARCH",
+  "recorded_position": {
+    "side": "FLAT",
+    "ct_contracts": 0,
+    "zo_contracts": 0,
+    "entry_date": null,
+    "entry_prices": null,
+    "source": "NO_CONFIRMED_FILLS"
+  },
+  "pending_intent": null,
+  "broker_execution_records": "NOT_CONNECTED",
+  "confirmed_fills": "NOT_VERIFIED",
+  "daily_pnl": null,
+  "notes": "Signal-only summary. No broker execution or actual futures P&L is claimed."
+}

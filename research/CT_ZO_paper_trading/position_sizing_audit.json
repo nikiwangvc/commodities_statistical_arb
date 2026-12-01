@@ -1,0 +1,80 @@
+{
+  "market_date": "2026-11-30",
+  "hedge_ratio": 0.034902638913725824,
+  "target_zo_per_ct": 0.34902638913725825,
+  "ct_contract_value_usd": 40979.99954223633,
+  "zo_contract_value_usd": 17687.5,
+  "candidate_sizing": [
+    {
+      "CT_contracts": 3,
+      "ZO_contracts": 1,
+      "ratio_error_pct": 4.5,
+      "gross_notional_usd": 140627.5,
+      "gross_notional_to_equity": 1.406
+    },
+    {
+      "CT_contracts": 6,
+      "ZO_contracts": 2,
+      "ratio_error_pct": 4.5,
+      "gross_notional_usd": 281255.0,
+      "gross_notional_to_equity": 2.813
+    },
+    {
+      "CT_contracts": 9,
+      "ZO_contracts": 3,
+      "ratio_error_pct": 4.5,
+      "gross_notional_usd": 421882.5,
+      "gross_notional_to_equity": 4.219
+    },
+    {
+      "CT_contracts": 8,
+      "ZO_contracts": 3,
+      "ratio_error_pct": 7.44,
+      "gross_notional_usd": 380902.5,
+      "gross_notional_to_equity": 3.809
+    },
+    {
+      "CT_contracts": 10,
+      "ZO_contracts": 3,
+      "ratio_error_pct": 14.05,
+      "gross_notional_usd": 462862.5,
+      "gross_notional_to_equity": 4.629
+    },
+    {
+      "CT_contracts": 5,
+      "ZO_contracts": 2,
+      "ratio_error_pct": 14.6,
+      "gross_notional_usd": 240275.0,
+      "gross_notional_to_equity": 2.403
+    },
+    {
+      "CT_contracts": 10,
+      "ZO_contracts": 4,
+      "ratio_error_pct": 14.6,
+      "gross_notional_usd": 480550.0,
+      "gross_notional_to_equity": 4.805
+    },
+    {
+      "CT_contracts": 7,
+      "ZO_contracts": 2,
+      "ratio_error_pct": 18.14,
+      "gross_notional_usd": 322235.0,
+      "gross_notional_to_equity": 3.222
+    },
+    {
+      "CT_contracts": 7,
+      "ZO_contracts": 3,
+      "ratio_error_pct": 22.79,
+      "gross_notional_usd": 339922.5,
+      "gross_notional_to_equity": 3.399
+    },
+    {
+      "CT_contracts": 9,
+      "ZO_contracts": 4,
+      "ratio_error_pct": 27.34,
+      "gross_notional_usd": 439570.0,
+      "gross_notional_to_equity": 4.396
+    }
+  ],
+  "note": "Research-only sizing audit. No positions approved or orders submitted. Requires specific-contract prices, margin, rollover and risk validation."
+}

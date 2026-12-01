@@ -1,0 +1,7 @@
+{
+  "equity": 100000.0,
+  "max_gross_multiple": 1.0,
+  "max_hedge_error_pct": 10.0,
+  "eligible_combinations": [],
+  "execution_approved": false
+}

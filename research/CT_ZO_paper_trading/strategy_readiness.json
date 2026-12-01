@@ -1,0 +1,15 @@
+{
+  "generated_at_utc": "2026-12-01T08:16:14.025930+00:00",
+  "latest_market_date": "2026-11-30",
+  "candidate_signal": "NO_ENTRY",
+  "zscore": 0.7695612177882233,
+  "risk_status": "NORMAL",
+  "historical_jump_events": 1,
+  "strategy_execution_ready": false,
+  "ibkr_orders_submitted": 0,
+  "blocking_reasons": [
+    "NO_ENTRY_SIGNAL",
+    "CONTRACT_QUOTES_NOT_VERIFIED",
+    "EXECUTION_MODEL_NOT_VALIDATED"
+  ]
+}
