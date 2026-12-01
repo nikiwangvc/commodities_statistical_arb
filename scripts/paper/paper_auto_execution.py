@@ -165,6 +165,16 @@ class Ledger:
             observed.add(ref)
             leg, row = known[ref]
             order, status = trade.order, trade.orderStatus
+            if row.get("legacy_filled"):
+                # Amendment 1 used historical manual GTC orders. Completed
+                # API records can omit quantities, which the seed verifies
+                # separately from executions and closing positions.
+                if (status.status != "Filled" or trade.contract.localSymbol != leg["ticket"]["local_symbol"]
+                        or order.action != row["side"]
+                        or (row["perm_id"] and str(order.permId) != row["perm_id"])
+                        or trader.D(order.totalQuantity) not in {0, row["qty"]}):
+                    raise ValueError(f"{ref}: broker order contradicts the seeded Amendment 1 fill")
+                continue
             if (trade.contract.localSymbol != leg["ticket"]["local_symbol"] or order.action != row["side"]
                     or order.orderType != "LMT" or order.tif != "DAY"
                     or trader.D(order.totalQuantity) != row["qty"]):
