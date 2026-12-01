@@ -3,8 +3,10 @@
 from collections import Counter
 from datetime import date, datetime, timedelta
 import csv
+import gzip
 import json
 from math import log
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -16,6 +18,106 @@ from scripts.paper import daily_signal, databento_key_store, ib_paper_trader as 
 from scripts.paper import ib_paper_client
 from scripts.paper import paper_auto_execution as auto, paper_auto_report
 from test_ib_paper_trader import FakeIB
+
+
+@pytest.fixture
+def amendment_evidence(tmp_path):
+    source = Path("C:/Users/25408/orca/commodities_statistical_arb/data/paper/runs")
+    runs = tmp_path / "data/paper/runs"
+    for day, book in (("2026-11-25", "ibkr"), ("2026-11-25", "diag_d1"),
+                      ("2026-11-30", "diag_d1/ibkr")):
+        if not (source / day / book).is_dir():
+            pytest.skip("Local Amendment 1 exports required")
+        shutil.copytree(source / day / book, runs / day / book)
+    return runs
+
+
+def test_seed_rejects_disagreement_and_existing_ledger(amendment_evidence):
+    runs = amendment_evidence
+    positions = runs / "2026-11-30/diag_d1/ibkr/flex_positions_raw.csv"
+    original = positions.read_bytes()
+    positions.write_bytes(original.replace(b"CSCF7,-2.0", b"CSCF7,-1.0"))
+    with pytest.raises(ValueError, match="disagree with the closing IBKR positions"):
+        paper_auto_report.seed_ledger(runs)
+    positions.write_bytes(original)
+    ledger = paper_auto_report.seed_ledger(runs)
+    seeded = ledger.read_bytes()
+    with pytest.raises(ValueError, match="already exists"):
+        paper_auto_report.seed_ledger(runs)
+    assert ledger.read_bytes() == seeded
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows PowerShell daily runner")
+def test_seeded_d1_snapshots_and_run_daily(amendment_evidence, scenario):
+    runs = amendment_evidence
+    archive = Path("C:/CU/IEOR 4511/pdf14_collection_work/data/dated_contracts/"
+                   "eligible_dated_contract_bars_through_20261124_20261128_CB_CSC.csv.gz")
+    if not archive.exists():
+        pytest.skip("Local November 2026 bars required")
+    ledger = paper_auto_report.seed_ledger(runs)
+    batches = json.loads(ledger.read_text())
+    assert batches[0]["done"]
+    cb, csc = [leg["orders"][0] for leg in batches[0]["legs"]]
+    assert [(fill["TradePrice"], fill["Commission"]) for fill in cb["fills"] + csc["fills"]] == [
+        ("135.975", "2.96"), ("1.583", "2.96"), ("1.582", "2.96")]
+    scenario.runs = runs
+    broker = scenario.broker
+    broker.expire()
+    broker.positions = [NS(contract=broker.contract_factory(localSymbol=symbol, exchange="CME", currency="USD"),
+                           position=qty, avgCost=0) for symbol, qty in (("CBF7", 1), ("CSCF7", -2))]
+    broker.completed = [broker.trade(broker.positions[0].contract,
+                                     NS(orderRef=cb["ref"], permId=697772767, action="BUY",
+                                        orderType="LMT", tif="GTC", totalQuantity=0), status="Filled")]
+    assert scenario.command("export") == 0
+    paper_auto_report.snapshots(scenario.run, batches)
+    assert [(row["local_symbol"], row["qty"]) for row in paper_auto_report.rows(
+        scenario.run / "diag_d1/positions_input.csv")] == [("CBF7", "1"), ("CSCF7", "-2")]
+    root = runs.parents[2]
+    scripts = root / "scripts/paper"
+    scripts.mkdir(parents=True)
+    shutil.copytree("src/config/paper", root / "src/config/paper")
+    shutil.copyfile("scripts/paper/run_daily.ps1", scripts / "run_daily.ps1")
+    (scripts / "ingest_topup.py").write_text(f"print({str(archive)!r})\n")
+    signal_script = Path("scripts/paper/daily_signal.py").resolve()
+    (scripts / "daily_signal.py").write_text(f"import runpy\nrunpy.run_path({str(signal_script)!r}, run_name='__main__')\n")
+    result = subprocess.run([databento_key_store.POWERSHELL, "-NoProfile", "-NonInteractive",
+                             "-ExecutionPolicy", "Bypass", "-File", str(scripts / "run_daily.ps1"),
+                             "-RunDate", scenario.run.name], capture_output=True, text=True, timeout=90)
+    assert result.returncode == 0, (result.stdout, result.stderr)
+    signal, = paper_auto_report.rows(scenario.run / "diag_d1/signal_log.csv")
+    assert (signal["current_qty_a"], signal["current_qty_b"]) == ("1", "-2")
+    assert signal["action"] == "hold"
+    assert signal["block_reason"] != "positions_mismatch"
+
+    # Supply fake subsequent dairy closes at the last observed prices so
+    # the unmodified shadow holding-period rule can mature.
+    with gzip.open(archive, "rt", encoding="utf-8-sig", newline="") as stream:
+        latest = [row for row in csv.DictReader(stream)
+                  if row["bar_interval_start_utc"].startswith("2026-11-25")]
+    assert {row["product_root"] for row in latest} >= {"CB", "CSC"}
+    new_bars = root / "fake_closes.csv"
+    with new_bars.open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=daily_signal.BAR_FIELDS, extrasaction="ignore")
+        writer.writeheader()
+        for day in (date(2026, 11, 30), date(2026, 12, 1), date(2026, 12, 2)):
+            available = f"{day + timedelta(days=1)}T00:00:00Z"
+            for row in latest:
+                writer.writerow(dict(row, bar_interval_start_utc=f"{day}T00:00:00Z",
+                                     bar_interval_end_utc=available, metadata_known_at=available))
+    for day in ("2026-12-02", "2026-12-03"):
+        run = runs / day
+        run.mkdir()
+        paper_auto_report.snapshots(run, batches)
+        book = run / "diag_d1"
+        daily_signal.main(["--dated-bars", str(archive), "--new-bars", str(new_bars),
+                           "--config", "src/config/paper/diag_d1.json", "--pair", "CBCSC",
+                           "--as-of", day, "--since", "2026-12-01",
+                           "--positions", str(book / "positions_input.csv"), "--out-dir", str(book)])
+        tickets = paper_auto_report.rows(book / "order_ticket.csv")
+        if tickets:
+            break
+    assert {(row["local_symbol"], row["side"], row["qty"], row["reason"]) for row in tickets} == {
+        ("CBF7", "SELL", "1", "time_exit"), ("CSCF7", "BUY", "2", "time_exit")}
 
 
 class Broker(FakeIB):

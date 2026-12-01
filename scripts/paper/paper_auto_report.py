@@ -10,10 +10,73 @@ from pathlib import Path
 
 if __package__:
     from . import ibkr_mapping as mapping
-    from .paper_auto_execution import BOOKS, now_et, settings
+    from .paper_auto_execution import BOOKS, atomic_json, now_et, settings
 else:
     import ibkr_mapping as mapping
-    from paper_auto_execution import BOOKS, now_et, settings
+    from paper_auto_execution import BOOKS, atomic_json, now_et, settings
+
+
+def seed_ledger(runs):
+    """Import only the verified November 2026 Amendment 1 D1 entry."""
+    if __package__:
+        from . import ib_paper_trader as trader
+    else:
+        import ib_paper_trader as trader
+
+    ledger = runs.parent / "execution_ledger.json"
+    entry, close = "2026-11-25", "2026-11-30"
+    original = runs / entry / "ibkr"
+    closing = runs / close / "diag_d1" / "ibkr"
+    manual = mapping.read_manual_map(original / "manual_order_map.csv")
+    tickets = rows(runs / entry / "diag_d1" / "order_ticket.csv")
+    expected = {"DIAG-20261125-CBCSC-A-CBF7": ("CBF7", "BUY", 1),
+                "DIAG-20261125-CBCSC-B-CSCF7": ("CSCF7", "SELL", 2)}
+    if len(tickets) != 2 or {row["ticket_id"] for row in tickets} != expected.keys():
+        raise ValueError("Expected the two original Amendment 1 D1 tickets")
+    if manual.get(("perm_id", "697772767")) != "DIAG-20261125-CBCSC-A-CBF7":
+        raise ValueError("Expected the Amendment 1 CB permanent ID in the manual map")
+    sources = [(close, row) for row in rows(closing / "ib_api_executions.csv")]
+    sources += [(entry, row) for row in rows(original / "manual_executions_from_mobile.csv")]
+    executions = {}
+    seen = set()
+    for day, fill in sources:
+        ref = mapping.manual_ref(fill["OrderRef"], fill["OrderID"], fill["PermID"], manual)
+        mapped = mapping.manual_ref("", fill["OrderID"], fill["PermID"], manual)
+        if (ref not in expected or mapped != ref or not fill["ExecID"] or fill["ExecID"] in seen
+                or fill["DateTime"][:10] != day or (day == close) != (fill["PermID"] == "697772767")):
+            raise ValueError("Unmapped, duplicate or unexpected Amendment 1 execution")
+        seen.add(fill["ExecID"])
+        executions.setdefault(ref, []).append(fill)
+    legs = []
+    for ticket in tickets:
+        ticket = trader.checked_ticket(ticket)
+        ref = ticket["ticket_id"]
+        symbol, side, qty = expected[ref]
+        fills = executions.get(ref, [])
+        if ((ticket["local_symbol"], ticket["side"], ticket["qty"], ticket["run_date"],
+             ticket["version"], ticket["reason"]) != (symbol, side, qty, entry, "diag_d1", "entry")
+                or len(fills) != qty
+                or any((fill["LocalSymbol"], mapping.signed_side(fill["Side"]), Decimal(fill["Quantity"]))
+                       != (symbol, side, 1) for fill in fills)):
+            raise ValueError(f"{ref}: historical fills disagree with the ticket")
+        ticket = {key: str(value) if isinstance(value, Decimal) else value for key, value in ticket.items()}
+        legs.append(dict(ticket=ticket, orders=[dict(
+            ref=ref, stage=1, date=entry, qty=qty, side=side, filled=qty, terminal=True,
+            legacy_filled=True, perm_id=fills[0]["PermID"], fills=fills,
+        )]))
+    batches = [dict(book="diag_d1", entry=True, date=entry, done=True, legs=legs)]
+    positions = {}
+    for row in rows(closing / "flex_positions_raw.csv"):
+        if row["AsOf"] != close or row["LocalSymbol"] in positions:
+            raise ValueError("Closing position snapshot has a wrong date or duplicate symbol")
+        positions[row["LocalSymbol"]] = Decimal(row["Qty"])
+    if positions != expected_positions(batches):
+        raise ValueError(f"Amendment 1 fills disagree with the closing IBKR positions: {positions}")
+    with trader.mutation_lock(ledger.parent, True):
+        if ledger.exists() or any(runs.glob("*/auto_order_tickets.csv")):
+            raise ValueError("Ledger or automated ticket history already exists")
+        atomic_json(ledger, batches)
+    return ledger
 
 
 def rows(path):
@@ -165,10 +228,13 @@ def report(run, batches, phase_error=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("snapshots", "report"))
+    parser.add_argument("mode", choices=("snapshots", "report", "seed-ledger"))
     parser.add_argument("--phase-error")
     args = parser.parse_args()
     _, runs, _ = settings()
+    if args.mode == "seed-ledger":
+        print(f"Seeded the Amendment 1 D1 entry in {seed_ledger(runs)}")
+        return 0
     run = runs / now_et().date().isoformat()
     ledger = runs.parent / "execution_ledger.json"
     batches = json.loads(ledger.read_text(encoding="utf-8")) if ledger.exists() else []

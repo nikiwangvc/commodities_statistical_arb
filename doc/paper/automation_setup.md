@@ -1,7 +1,9 @@
 # CB/CSC paper automation setup
 
-Resolve the November 30 Amendment 1 episode first. In TWS Paper Trading,
-confirm the account is flat and has no working orders. Enable the TWS API
+The November 30 Amendment 1 requote filled, establishing D1 at long 1 CBF7
+and short 2 CSCF7. Seed those positions into the execution ledger before the
+first premarket run. The seed reads the archived fills, manual map and
+closing positions from disk. Enable the TWS API
 with order permission, local access and paper port 7497, following the
 [paper order guide](ib_paper_trader.md). Keep TWS logged in, set its daily
 auto-restart to nighttime, and set Windows to Eastern Time. Keep the signed-in
@@ -11,6 +13,7 @@ Run these once in Windows PowerShell under the Windows account that runs TWS.
 
 ```powershell
 Set-Location 'C:\Users\25408\orca\commodities_statistical_arb'
+& 'C:\Users\25408\miniconda3\envs\statarb\python.exe' -B scripts/paper/paper_auto_report.py seed-ledger
 .\scripts\paper\store_databento_key.ps1
 .\scripts\paper\install_schedule.ps1
 ```
