@@ -1,0 +1,33 @@
+{
+  "pair": "CB/ZO",
+  "codes": [
+    1194,
+    20783
+  ],
+  "scales": [
+    0.01,
+    0.01
+  ],
+  "multipliers": [
+    20000,
+    5000
+  ],
+  "initial": 10000000,
+  "start": "2023-11-20",
+  "requested_end": "2026-04-10",
+  "train": 200,
+  "refresh": 50,
+  "risk": 0.05,
+  "entry": 2,
+  "exit": 0.5,
+  "stop": 4,
+  "max_hold": 40,
+  "half_life_window": 20,
+  "max_half_life": 15,
+  "commission": 2,
+  "slippage": 0.003,
+  "volume_window": 20,
+  "max_gross_nav": 2,
+  "hedge_tolerance": 0.1,
+  "reference_commit": "94309d6ef182773b70434a91a1d3851e61f71ce9"
+}

@@ -1,0 +1,33 @@
+series,pair,window,n,beta,trace0,trace1,eligible95,eligible90,candidates95,candidates90,status
+dated,CB/ZO,200,200,-3.098513459947566,8.98864644681808,0.6679046832801143,False,False,0.0,0.0,pre-sizing candidate observations
+dated,CB/ZO,400,400,-15.116919856271625,6.293271215424235,0.035706127431617475,False,False,0.0,0.0,pre-sizing candidate observations
+dated,DA/ZO,200,200,-0.6023123796111275,9.228232061941561,0.9999281803136081,False,False,0.0,0.0,pre-sizing candidate observations
+dated,DA/ZO,400,400,-1.680794923643672,8.214852943180226,2.1786853630874643,False,False,0.0,0.0,pre-sizing candidate observations
+dated,CB/CSC,200,200,3.1488236703059767,5.169222311836941,0.003576373022277543,False,False,0.0,0.0,pre-sizing candidate observations
+dated,CB/CSC,400,400,3.3722602763359633,5.978591929594605,0.16480495950869795,False,False,0.0,0.0,pre-sizing candidate observations
+dated,CL/HO,200,200,0.40198511918293406,8.646251483328045,1.5242448338376102,False,False,0.0,0.0,pre-sizing candidate observations
+dated,CL/HO,400,400,0.6101380087522166,8.863410330245408,0.545329108216445,False,False,0.0,0.0,pre-sizing candidate observations
+dated,HO/HO2,200,200,1.0240403822425992,8.060960456020256,0.9034333869676067,False,False,0.0,0.0,pre-sizing candidate observations
+dated,HO/HO2,400,400,1.0323660330120397,12.730487120599099,2.381819648227701e-06,False,False,0.0,0.0,pre-sizing candidate observations
+dated,ZS/ZW,200,200,0.8733927219109852,14.669556889762111,4.596693753486562,False,False,0.0,0.0,pre-sizing candidate observations
+dated,ZS/ZW,400,400,1.7784200201380984,9.150155250365644,1.5517573497936834,False,False,0.0,0.0,pre-sizing candidate observations
+root,CB/ZO,200,200,-1.792688079220781,9.065349790446781,1.3322532182759428,False,False,0.0,0.0,pre-sizing candidate observations
+root,CB/ZO,400,400,20.217777152326907,7.8216236455689145,0.7009482495651445,False,False,0.0,0.0,pre-sizing candidate observations
+root,CB/ZO,since2022,1212,4.589622328447398,16.87172418615403,0.5608953466572567,True,True,0.0,0.0,pre-sizing candidate observations
+root,CB/ZO,since2012,3704,-7.939240943190203,19.648580582708348,7.910498805183322,False,False,0.0,0.0,pre-sizing candidate observations
+root,DA/ZO,200,200,-0.33421638414080396,10.11352167212842,3.8757142749377085,False,False,0.0,0.0,pre-sizing candidate observations
+root,DA/ZO,400,400,1.7706801248888862,11.244476953178683,4.492392893721416,False,False,0.0,0.0,pre-sizing candidate observations
+root,DA/ZO,since2022,1212,0.8164940259511042,21.33267986144896,4.567720015310401,False,False,0.0,0.0,pre-sizing candidate observations
+root,DA/ZO,since2012,3709,0.4099237752305478,39.49426674424655,7.594159605633918,False,False,0.0,0.0,pre-sizing candidate observations
+root,CB/CSC,200,200,4.828467020648375,12.429381022278562,3.113612381966281,False,False,0.0,0.0,pre-sizing candidate observations
+root,CB/CSC,400,400,2.834380350477585,13.014938337462716,1.120644779461217,False,False,0.0,0.0,pre-sizing candidate observations
+root,CB/CSC,since2022,1212,2.2179183067285826,11.046858151965091,0.18084182239714758,False,False,0.0,0.0,pre-sizing candidate observations
+root,CB/CSC,since2012,3703,9.508503812097283,23.31906621281134,4.632525990896614,False,False,0.0,0.0,pre-sizing candidate observations
+root,CL/HO,200,200,0.340066725672686,14.114092051652907,4.311978619566903,False,False,0.0,0.0,pre-sizing candidate observations
+root,CL/HO,400,400,0.6371878500653103,13.330035285846638,0.7604492110636502,False,False,0.0,0.0,pre-sizing candidate observations
+root,CL/HO,since2022,1214,0.5899757446785854,17.580068073495788,3.494110177191364,True,False,0.0,0.0,pre-sizing candidate observations
+root,CL/HO,since2012,3728,,,,,,,,nonpositive price in log fit
+root,ZS/ZW,200,200,0.5433854140651962,15.336195993919969,4.696331352946279,False,False,0.0,0.0,pre-sizing candidate observations
+root,ZS/ZW,400,400,0.7612387670235587,14.171809224117002,1.5343237245530608,False,True,0.0,1.0,pre-sizing candidate observations
+root,ZS/ZW,since2022,1213,0.9008213867725358,16.091276295482373,2.2138887552625133,True,True,0.0,0.0,pre-sizing candidate observations
+root,ZS/ZW,since2012,3728,1.0596789845861152,28.80207142467498,4.025934710446319,False,False,0.0,0.0,pre-sizing candidate observations

@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Blackbird Commodity Pairs</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+    /* CSS for syntax highlighting */
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Blackbird Commodity Pairs</h1>
+</header>
+<h1
+id="blackbird-commodity-pairs-final-research-and-november-trading-report">Blackbird
+commodity pairs | Final research and November trading report</h1>
+<p><strong>Decision for the next pilot.</strong> Keep the
+200-observation, 95% Johansen rule as the primary signal and record the
+400-observation, 90% rule beside it. Use identical dated contracts and
+timestamps. November provided evidence about eligibility and minimum
+trade size, but no filled trade on which to estimate profitability. The
+headline statistic for the $10,000 virtual portfolio is <strong>$0
+simulated net profit across 20 observed portfolio dates</strong>. No
+broker orders were sent. Available evidence ends November 30, 2026.</p>
+<h2 id="investment-hypothesis">1. Investment hypothesis</h2>
+<p>When two futures prices share a sufficiently stable relationship, a
+temporary relative-price deviation may partly reverse. The strategy
+observes this deviation, waits for it to begin closing, and attempts a
+two-leg hedge. There are three separate questions: can the spread be
+forecast, does it trigger a trading rule, and can the two contracts be
+held in whole numbers within liquidity and risk limits? Every result
+below identifies which question it answers.</p>
+<h2 id="universe-provenance-and-timing">2. Universe, provenance and
+timing</h2>
+<p>The initial WRDS study investigated butter/oats (CB/ZO) and Class III
+milk/oats (DA/ZO). Datastream codes were 1194, 25310 and 20783
+respectively for butter, milk and oats. Oats 20783 matched the previous
+identified oats series across 833 overlapping settlements, although its
+vendor lookup name remained unconfirmed. Usable aligned data ended April
+2. The raw upload is in
+reference/research/cb_zo_wrds/raw/wrds_continuous.csv. Field
+repetitions, quotation assumptions and the 473 warm-up observations are
+documented in the archived research README.</p>
+<p>November added the team’s previously researched crude oil/heating
+oil, adjacent heating oil maturities, butter/cheese and soybeans/wheat.
+These choices broaden product coverage and were made retrospectively.
+They do not establish a historical selection process for the
+universe.</p>
+<table>
+<colgroup>
+<col style="width: 30%" />
+<col style="width: 30%" />
+<col style="width: 40%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Pair</th>
+<th>Dated contracts for the November test</th>
+<th style="text-align: right;">Dollars per quoted point, A / B</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>CB/ZO</td>
+<td>Dec 2026 butter / Mar 2027 oats</td>
+<td style="text-align: right;">200 / 50</td>
+</tr>
+<tr class="even">
+<td>DA/ZO</td>
+<td>Dec 2026 milk (DC) / Mar 2027 oats</td>
+<td style="text-align: right;">2,000 / 50</td>
+</tr>
+<tr class="odd">
+<td>CL/HO</td>
+<td>Jan 2027 crude / Jan 2027 heating oil</td>
+<td style="text-align: right;">1,000 / 42,000</td>
+</tr>
+<tr class="even">
+<td>HO/HO2</td>
+<td>Jan / Feb 2027 heating oil</td>
+<td style="text-align: right;">42,000 / 42,000</td>
+</tr>
+<tr class="odd">
+<td>CB/CSC</td>
+<td>Jan 2027 butter / Jan 2027 cheese</td>
+<td style="text-align: right;">200 / 20,000</td>
+</tr>
+<tr class="even">
+<td>ZS/ZW</td>
+<td>Mar 2027 soybeans / Mar 2027 wheat</td>
+<td style="text-align: right;">50 / 50</td>
+</tr>
+</tbody>
+</table>
+<p>Yahoo daily OHLCV for these delivery months supplies both training
+prices and November marks. The maturity stays fixed throughout each
+study leg, including warm-up. This avoids a mid-sample roll, but changes
+maturity exposure compared with a rolling nearby series. Raw Yahoo JSON
+is in november/inputs. Parsed pre-November and November records are in
+november/market_history.csv. Thirteen overlapping dairy and oats
+date/contract prices matched CME final settlements within quoted
+precision; volumes differed on some dates. The raw CME responses are in
+reference/inputs. Full exchange session coverage, historical quote
+publication times, spreads, margin and actual fillability remain
+unverified. Later retrieval can include vendor revisions.</p>
+<h2 id="rules-and-capital-assumptions">3. Rules and capital
+assumptions</h2>
+<ol type="1">
+<li>Align positive daily closes by observation date without filling
+missing prices. For November, fit the primary model on 200 paired dates
+ending October 30 (first observation January 15). Start flat November 2.
+The window refreshes every 50 observations; the November run ended
+before the next refresh. The longer shadow fit uses 400 prior paired
+observations.</li>
+<li>Fit Johansen to log prices, constant specification and one lagged
+difference. Normalize the first eigenvector to obtain beta. For
+opposite-direction trades require beta &gt; 0. Require rank one: trace
+statistic for rank zero above 15.4943 and statistic for rank at most one
+at or below 3.8415 (95%). Shadow thresholds are 13.4294 and 2.7055
+(90%). Both statistics change, so passing the primary test does not
+mathematically imply passing the shadow test.</li>
+<li>Compute spread = log(A) − beta × log(B). Standardize with the
+training spread mean and sample standard deviation. Compute yesterday’s
+and today’s Z with the same model. A return from above +2 into (+0.5,+2)
+signals short A/long B. A return from below −2 into [−2,−0.5) signals
+long A/short B. On the most recent 20 observations estimate change in
+spread against its lag with an intercept. Require negative slope alpha
+and approximate half-life −ln(2)/alpha &lt;15.</li>
+<li>For the forecast experiment, separately fit an AR(1) with intercept
+to the training spread and iterate five observations ahead. Score the
+forecast change, in training-standard-deviation units, against zero
+change. Forecast skill is one minus model squared error divided by
+benchmark squared error. Forecast skill describes prediction accuracy
+and has no direct dollar interpretation.</li>
+<li>For a trading candidate, allocate leg A nominal exposure using 5% of
+current NAV divided by the signal-to-adverse-stop Z distance times
+spread standard deviation (historical research assumption, $100m
+ceiling). Target beta times this notional for leg B. Scale both legs
+using 2% of trailing 20-observation mean contract volume and remaining
+portfolio gross capacity (2× NAV). Round quantities down to whole
+contracts and reject any empty leg or &gt;10% relative hedge error. The
+5% research sizing input is separate from the user’s <strong>portfolio
+daily loss threshold of 5%</strong> ($500 initially at $10,000).</li>
+<li>Signal at the paired close and simulate entry no earlier than the
+next paired close. Both legs need positive volume, adequate
+execution-day capacity and sufficient gross capacity. Same-day final
+volume is an ex-post fill assumption. Both-or-neither fills are assumed.
+Net returns charge $2 per contract per side plus 30 bp of notional per
+leg per side. Exit toward the central ±0.5 region, at absolute Z &gt;4,
+after 40 calendar days or on a portfolio stop; exit waits for a
+positive-volume paired observation. After a Z stop, wait for the spread
+to cross zero before re-entry. An unexecuted exit or gap can overshoot a
+risk threshold.</li>
+<li>Mark positions using signed contracts, point values and price
+changes. Shared legs contribute to portfolio exposure. Cash earns zero
+in this experiment. Fees, leverage drift, open marks and failed tickets
+must remain visible. The November code is an offline paired-fill proxy.
+The November result does not validate margin handling, intraday stops,
+partial fills or an IBKR connection.</li>
+</ol>
+<h2 id="historical-results-and-the-choice-of-benchmark">4. Historical
+results and the choice of benchmark</h2>
+<p>The initial WRDS test (November 20, 2023–April 2, 2026, 594
+evaluation observations, $10m historical account) produced zero CB/ZO
+trades and one DA/ZO trade under the primary 2% participation rule. On
+May 1–2, 2025, the DA/ZO proxy held +3 milk and −14 oats contracts,
+earning $1,005.51 net after $2,159.50 assumed costs, about +0.0101%.
+This was a historical proxy trade. In a separate forecast audit, 118
+nonoverlapping five-observation forecasts per pair had 9.56% lower
+pooled mean squared error than an unchanged spread for CB/ZO and 35.89%
+higher error for DA/ZO. Rebuilding all 238 forecast origins with later
+rows removed reproduced their values.</p>
+<p>For the longer Yahoo study, eight root-symbol series span 2012. Roots
+follow the vendor’s representative maturity. HO/HO2 needs two separate
+maturities and was excluded from this five-pair comparison. Every fit
+uses historical information only. The following table reports
+<strong>forecast skill (%) followed by the count of eligible
+forecasts</strong>. Scores use nonoverlapping five-observation targets
+wholly within each period and include only windows passing the specified
+gate and positive beta. Dash means no eligible scored forecasts.</p>
+<table>
+<colgroup>
+<col style="width: 15%" />
+<col style="width: 21%" />
+<col style="width: 21%" />
+<col style="width: 21%" />
+<col style="width: 21%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Pair</th>
+<th style="text-align: right;">Primary 2012–21</th>
+<th style="text-align: right;">Primary 2022–Oct 2026</th>
+<th style="text-align: right;">Shadow 2012–21</th>
+<th style="text-align: right;">Shadow 2022–Oct 2026</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>CB/CSC</td>
+<td style="text-align: right;">+1.3% (10)</td>
+<td style="text-align: right;">— (0)</td>
+<td style="text-align: right;">-24.0% (30)</td>
+<td style="text-align: right;">+6.3% (50)</td>
+</tr>
+<tr class="even">
+<td>CB/ZO</td>
+<td style="text-align: right;">-14.4% (10)</td>
+<td style="text-align: right;">-12.8% (40)</td>
+<td style="text-align: right;">+3.9% (70)</td>
+<td style="text-align: right;">-26.2% (40)</td>
+</tr>
+<tr class="odd">
+<td>CL/HO</td>
+<td style="text-align: right;">-35.4% (70)</td>
+<td style="text-align: right;">-90.4% (20)</td>
+<td style="text-align: right;">-31.4% (62)</td>
+<td style="text-align: right;">-0.4% (37)</td>
+</tr>
+<tr class="even">
+<td>DA/ZO</td>
+<td style="text-align: right;">-82.1% (10)</td>
+<td style="text-align: right;">-52.1% (30)</td>
+<td style="text-align: right;">-16.4% (30)</td>
+<td style="text-align: right;">-1.3% (20)</td>
+</tr>
+<tr class="odd">
+<td>ZS/ZW</td>
+<td style="text-align: right;">-35.3% (20)</td>
+<td style="text-align: right;">-248.6% (30)</td>
+<td style="text-align: right;">+13.4% (20)</td>
+<td style="text-align: right;">-4.4% (45)</td>
+</tr>
+</tbody>
+</table>
+<p>Butter/oats had worse primary forecast error than the benchmark in
+both long-history periods. The WRDS result measures a different price
+construction, evaluation period and scoring subset. The short WRDS
+sample supports further testing, but the better forecast did not
+generalize uniformly. Eligible observations cluster within model
+regimes. No confidence interval or prospective significance claim is
+justified here. history/past_scores.csv includes all four gate/window
+combinations. The since-2012 one-fit log experiment for CL/HO was
+unavailable because its oil series contains a nonpositive price.</p>
+<h2 id="november-trading-scorecard">5. November trading scorecard</h2>
+<p>This is a retrospective, close-by-close November replay. The 200
+pre-November observations for each primary fit are estimation inputs.
+The earlier forecast scores are historical walk-forward evaluations.
+Live broker returns have not been observed.</p>
+<table style="width:100%;">
+<colgroup>
+<col style="width: 10%" />
+<col style="width: 13%" />
+<col style="width: 13%" />
+<col style="width: 13%" />
+<col style="width: 13%" />
+<col style="width: 13%" />
+<col style="width: 13%" />
+<col style="width: 10%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Primary portfolio</th>
+<th style="text-align: right;">End NAV</th>
+<th style="text-align: right;">Net P&amp;L / return</th>
+<th style="text-align: right;">Max drawdown</th>
+<th style="text-align: right;">Peak gross exposure</th>
+<th style="text-align: right;">Fills / closed trades</th>
+<th style="text-align: right;">Fees</th>
+<th>Sharpe / win rate / mean hold</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>$10,000</td>
+<td style="text-align: right;">$10,000</td>
+<td style="text-align: right;">$0 / 0%</td>
+<td style="text-align: right;">0%</td>
+<td style="text-align: right;">$0</td>
+<td style="text-align: right;">0 / 0</td>
+<td style="text-align: right;">$0</td>
+<td>N/A</td>
+</tr>
+<tr class="even">
+<td>$50,000</td>
+<td style="text-align: right;">$50,000</td>
+<td style="text-align: right;">$0 / 0%</td>
+<td style="text-align: right;">0%</td>
+<td style="text-align: right;">$0</td>
+<td style="text-align: right;">0 / 0</td>
+<td style="text-align: right;">$0</td>
+<td>N/A</td>
+</tr>
+<tr class="odd">
+<td>$100,000</td>
+<td style="text-align: right;">$100,000</td>
+<td style="text-align: right;">$0 / 0%</td>
+<td style="text-align: right;">0%</td>
+<td style="text-align: right;">$0</td>
+<td style="text-align: right;">0 / 0</td>
+<td style="text-align: right;">$0</td>
+<td>N/A</td>
+</tr>
+</tbody>
+</table>
+<p>All six pre-November dated-contract fits failed rank one. CB/ZO and
+DA/ZO also had negative hedge coefficients. The ledger covers 117
+pair-days (19 per dairy pair, 20 per other pair). Zero trades explains
+both zero drawdown and undefined performance ratios. Suppressing the
+rank test alone gave two potential trades, both rejected before
+execution:</p>
+<table>
+<colgroup>
+<col style="width: 17%" />
+<col style="width: 17%" />
+<col style="width: 17%" />
+<col style="width: 23%" />
+<col style="width: 23%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Decision</th>
+<th>Proposed spread</th>
+<th>Signal closes</th>
+<th style="text-align: right;">Z</th>
+<th style="text-align: right;">Minimum gross, one each</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Nov 2</td>
+<td>Sell Jan crude, buy Jan heating oil</td>
+<td>94.80 / 4.3340</td>
+<td style="text-align: right;">+1.948</td>
+<td style="text-align: right;">$276,828</td>
+</tr>
+<tr class="even">
+<td>Nov 25</td>
+<td>Buy Jan heating oil, sell Feb heating oil</td>
+<td>3.6531 / 3.6065</td>
+<td style="text-align: right;">−1.846</td>
+<td style="text-align: right;">about $304,903</td>
+</tr>
+</tbody>
+</table>
+<p>Each minimum exceeded $200,000, the largest account’s opening gross
+capacity. On the same dated contracts neither 90%/200 nor 90%/400
+yielded a qualifying November candidate. In the separate rolling-root
+90%/400 analysis, soybeans/wheat crossed on Nov 17. Z fell from 2.279 to
+1.892. At 1,225.50 and 595.25 cents per bushel the smallest acceptable
+integer hedge was short two soybeans and long three wheat, approximately
+$211,838 gross. It was a root-series diagnostic and no transaction was
+booked. Mixing its hypothetical prices with a dated-contract ledger
+would create a misleading return.</p>
+<h2 id="forward-comparison-protocol">6. Forward comparison protocol</h2>
+<p>From the first newly observed session, use the same dated pair,
+completed data and capture time for both rules. Primary = 95%/200;
+shadow = 90%/400. Keep 95%/400 and 90%/200 as offline controls for
+attributing a difference to the window or the gate. Freeze the six-pair
+list, record exact replacement contracts and a roll decision before
+switching any maturity. Stop recording that pair if a safe contract
+transition or adequate warm-up is unavailable. No synthetic
+carry-forward for missing settlements. Require matching exchange session
+dates and verify the closing prices are final before running.</p>
+<p>Store each dated forecast and gate decision at observation time.
+Inspect every disagreement: Which trace statistic changed eligibility?
+Was there a same-model Z crossing? Did speed, integer size, liquidity or
+shared gross exposure block the trade? Score five-session targets once
+they mature, on a fixed nonoverlapping schedule anchored to the first
+forecast; include the unchanged-spread benchmark on identical dates.
+Report the number of signals and executable candidates for both
+versions, forecast error and implementation costs. Review monthly
+without changing thresholds mid-month. A signal-only recorder logs model
+outputs; the daily decision is still subject to portfolio sizing,
+existing positions and risk controls.</p>
+<h2 id="run-locally">7. Run locally</h2>
+<p>Use Python 3.12, in a terminal opened in the extracted
+Blackbird_Final folder. Cached data are included. The main workflow
+needs no credentials or network.</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> venv .venv</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co"># macOS/Linux</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="bu">source</span> .venv/bin/activate</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Windows PowerShell instead: .\.venv\Scripts\Activate.ps1</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pip install <span class="at">-r</span> requirements.txt</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> reproduce.py</span></code></pre></div>
+<p>This rebuilds the WRDS forecast audit, dated-contract November replay
+and verification, and historical gate/window study. It compares nine
+result tables to the supplied outputs. The original WRDS trading
+programs, prior validation and their separate environment specifications
+are included under reference/research for historical provenance; the
+main workflow uses their saved backtest evidence. The numbers in the
+November scorecard are reproducible from november/equity.csv, fills.csv
+and summary.csv. november/decisions.csv explains each block.
+history/november.csv contains the sensitivity fits.</p>
+<p><strong>Daily recorder.</strong> Input a CSV with date, symbol, close
+for each historical bar (extra columns allowed). Supply at least 400
+paired prior closes at the start of the fit schedule and both latest
+completed closes. The example is a historical smoke test. Use the
+prospective start date, actual new data and exact maturities for forward
+observations.</p>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> protocol/record.py <span class="at">--bars</span> november/market_history.csv <span class="at">--leg-a</span> CLF27.NYM <span class="at">--leg-b</span> HOF27.NYM <span class="at">--start</span> 2026-11-02 <span class="at">--date</span> 2026-11-30 <span class="at">--out</span> demo_log</span></code></pre></div>
+<p>The recorder writes one timestamped JSON per pair/date, refuses an
+overwrite and logs both candidates and disagreement. It does not submit
+orders, validate feed freshness by itself, or infer actual contract
+rolls. A retrospective invocation retains its real recording
+timestamp.</p>
+<p><strong>Optional data access.</strong> november/fetch.py retrieves
+Yahoo dated contract JSON. history/get_history.py retrieves Yahoo root
+daily series for the archived period. reference/check_cme.py requests
+public CME settlement reports for the archived November dates. These
+public web endpoints have no guaranteed coverage or stability. Use a
+separate copy of the bundle before refreshing. Review dates, units and
+finality and extend the explicit date parameters and contract list for a
+new period. There is no IBKR account requirement for offline
+reproduction.</p>
+<p><strong>Source trail.</strong> Repository commits f902183 (WRDS),
+795d8df (forecast audit), 0516691 (Mia’s energy research) and 5b33996
+(Pu’s dairy paper workflow). Yahoo dated source URLs and date ranges are
+in november/download_audit.csv; root URLs in history/sources.csv. Only
+the named study contracts enter the replay. CME responses supply overlap
+checks. Institutional WRDS/LSEG raw data are included for the user’s
+local research; verify redistribution rights before sharing the raw-data
+bundle externally.</p>
+</body>
+</html>

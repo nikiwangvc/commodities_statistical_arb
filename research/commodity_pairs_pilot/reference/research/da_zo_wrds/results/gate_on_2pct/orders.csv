@@ -1,0 +1,3 @@
+date,signal_date,action,qty_a,qty_b,price_a,price_b,cost,reason,participation_a,participation_b
+2025-05-01,2025-04-30,entry,3.0,-14.0,18.4,3.4175,1082.875,signal,0.007317073170731708,0.018111254851228976
+2025-05-02,2025-05-01,exit,-3.0,14.0,18.49,3.38,1076.62,mean_reversion,0.013392857142857142,0.03056768558951965

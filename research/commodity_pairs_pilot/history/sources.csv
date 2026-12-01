@@ -1,0 +1,9 @@
+symbol,label,first,last,rows,url,error
+CB,"Cash-settled Butter Futures,Dec",2005-09-16,2026-11-30,5354,https://query2.finance.yahoo.com/v8/finance/chart/CB=F?period1=946684800&period2=1796083200&interval=1d,
+DC,"Class III Milk Futures,Dec-2026",2006-04-25,2026-11-30,5197,https://query2.finance.yahoo.com/v8/finance/chart/DC=F?period1=946684800&period2=1796083200&interval=1d,
+ZO,"Oat Futures,Mar-2027",2000-01-03,2026-11-30,6843,https://query2.finance.yahoo.com/v8/finance/chart/ZO=F?period1=946684800&period2=1796083200&interval=1d,
+CL,Crude Oil Jan 27,2000-08-23,2026-11-30,6676,https://query2.finance.yahoo.com/v8/finance/chart/CL=F?period1=946684800&period2=1796083200&interval=1d,
+HO,Heating Oil Jan 27,2000-09-01,2026-11-30,6669,https://query2.finance.yahoo.com/v8/finance/chart/HO=F?period1=946684800&period2=1796083200&interval=1d,
+CSC,"Cash-Settled Cheese Futures,Dec",2010-06-18,2026-11-30,4144,https://query2.finance.yahoo.com/v8/finance/chart/CSC=F?period1=946684800&period2=1796083200&interval=1d,
+ZS,"Soybean Futures,Jan-2027",2000-09-15,2026-11-30,6659,https://query2.finance.yahoo.com/v8/finance/chart/ZS=F?period1=946684800&period2=1796083200&interval=1d,
+ZW,"Chicago SRW Wheat Futures,Mar-2",2000-07-17,2026-11-30,6703,https://query2.finance.yahoo.com/v8/finance/chart/ZW=F?period1=946684800&period2=1796083200&interval=1d,

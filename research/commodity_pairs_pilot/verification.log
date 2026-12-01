@@ -1,0 +1,65 @@
+[('CB/ZO', 12, 119), ('DA/ZO', 13, 119)]
+ pair     period           subset   n  forecast_mse  baseline_mse     skill
+CB/ZO All scored      All windows 118      0.556181      0.614992  0.095629
+CB/ZO All scored Eligible windows  28      1.005978      1.176055  0.144617
+CB/ZO    2023–24      All windows  55      0.426663      0.460504  0.073487
+CB/ZO    2023–24 Eligible windows   0           NaN           NaN       NaN
+CB/ZO       2025      All windows  50      0.465785      0.518010  0.100819
+CB/ZO       2025 Eligible windows  16      0.602371      0.724689  0.168788
+CB/ZO       2026      All windows  11      1.514256      1.893130  0.200131
+CB/ZO       2026 Eligible windows  11      1.514256      1.893130  0.200131
+DA/ZO All scored      All windows 118      0.601989      0.443005 -0.358878
+DA/ZO All scored Eligible windows  20      0.778569      0.718158 -0.084119
+DA/ZO    2023–24      All windows  55      0.554760      0.435836 -0.272865
+DA/ZO    2023–24 Eligible windows   0           NaN           NaN       NaN
+DA/ZO       2025      All windows  50      0.627454      0.463904 -0.352551
+DA/ZO       2025 Eligible windows  20      0.778569      0.718158 -0.084119
+DA/ZO       2026      All windows  11      0.689655      0.431071 -0.599865
+DA/ZO       2026 Eligible windows   0           NaN           NaN       NaN
+Empty DataFrame
+Columns: [initial, gate, signal, date, pair, action, qty_A, qty_B, price_A, price_B, costs, nav]
+Index: []
+ initial  gate  end_nav  net_pnl  open_pairs  pending
+   10000  True  10000.0      0.0           0        0
+   10000 False  10000.0      0.0           0        0
+   50000  True  50000.0      0.0           0        0
+   50000 False  50000.0      0.0           0        0
+  100000  True 100000.0      0.0           0        0
+  100000 False 100000.0      0.0           0        0
+117 13 6.103515630684342e-06
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/site-packages/pandas/core/arraylike.py:399: RuntimeWarning: invalid value encountered in log
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+series   pair    window eligible95 eligible90  candidates95  candidates90
+ dated  CB/ZO       200      False      False           0.0           0.0
+ dated  CB/ZO       400      False      False           0.0           0.0
+ dated  DA/ZO       200      False      False           0.0           0.0
+ dated  DA/ZO       400      False      False           0.0           0.0
+ dated CB/CSC       200      False      False           0.0           0.0
+ dated CB/CSC       400      False      False           0.0           0.0
+ dated  CL/HO       200      False      False           0.0           0.0
+ dated  CL/HO       400      False      False           0.0           0.0
+ dated HO/HO2       200      False      False           0.0           0.0
+ dated HO/HO2       400      False      False           0.0           0.0
+ dated  ZS/ZW       200      False      False           0.0           0.0
+ dated  ZS/ZW       400      False      False           0.0           0.0
+  root  CB/ZO       200      False      False           0.0           0.0
+  root  CB/ZO       400      False      False           0.0           0.0
+  root  CB/ZO since2022       True       True           0.0           0.0
+  root  CB/ZO since2012      False      False           0.0           0.0
+  root  DA/ZO       200      False      False           0.0           0.0
+  root  DA/ZO       400      False      False           0.0           0.0
+  root  DA/ZO since2022      False      False           0.0           0.0
+  root  DA/ZO since2012      False      False           0.0           0.0
+  root CB/CSC       200      False      False           0.0           0.0
+  root CB/CSC       400      False      False           0.0           0.0
+  root CB/CSC since2022      False      False           0.0           0.0
+  root CB/CSC since2012      False      False           0.0           0.0
+  root  CL/HO       200      False      False           0.0           0.0
+  root  CL/HO       400      False      False           0.0           0.0
+  root  CL/HO since2022       True      False           0.0           0.0
+  root  CL/HO since2012       None       None           NaN           NaN
+  root  ZS/ZW       200      False      False           0.0           0.0
+  root  ZS/ZW       400      False       True           0.0           1.0
+  root  ZS/ZW since2022       True       True           0.0           0.0
+  root  ZS/ZW since2012      False      False           0.0           0.0
+PASS: reproduced nine archived result tables, including November positions, fills, decisions and long-history scores.

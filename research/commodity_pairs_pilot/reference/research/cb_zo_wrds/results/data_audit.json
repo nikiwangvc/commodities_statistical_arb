@@ -1,0 +1,18 @@
+{
+  "raw_rows": 19117,
+  "series_codes": [
+    1194,
+    20783,
+    25310
+  ],
+  "aligned": 1067,
+  "first": "2022-01-03",
+  "last": "2026-04-02",
+  "warmup": 473,
+  "test": 594,
+  "missing_contract_month": {
+    "A": 0,
+    "B": 0
+  },
+  "nonpositive_volume": 6
+}
