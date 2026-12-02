@@ -11,7 +11,7 @@
   "schedule": {
     "premarket": "09:30",
     "preclose": "dynamic",
-    "preclose_start": "13:55",
+    "preclose_start": "13:15",
     "postclose": "15:30"
   },
   "closed_dates": ["2026-11-26", "2026-11-27"],

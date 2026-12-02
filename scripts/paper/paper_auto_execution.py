@@ -51,14 +51,19 @@ def session_span(details, now):
     return max(spans, key=lambda span: span[1]) if spans else None
 
 
-def wait_window(session, contracts, *, wait=False, clock=None):
-    clock = clock or now_et
+def placement_window(session, contracts, clock):
     spans = [session_span(session.details(contract), clock()) for contract in contracts]
     if not spans or any(span is None for span in spans):
         raise ValueError("No regular session today for every selected contract")
     start = max(max(begin, end - timedelta(minutes=40)) for begin, end in spans)
     end = min(close - timedelta(minutes=5) for _, close in spans)
     target = max(start, min(close - timedelta(minutes=20) for _, close in spans))
+    return start, target, end
+
+
+def wait_window(session, contracts, *, wait=False, clock=None):
+    clock = clock or now_et
+    start, target, end = placement_window(session, contracts, clock)
     deadline = monotonic() + session.auto_config["session_wait_seconds"]
     while True:
         session.auto_guard()
@@ -380,8 +385,31 @@ class Ledger:
             self.refresh()
 
 
+def recovery_window(session, trader, runs):
+    for candidate in sorted(runs.iterdir(), reverse=True):
+        signal = candidate / "main/signal_log.csv"
+        if candidate.name < session.path.parent.name and (candidate / "run_summary.md").is_file() and signal.is_file():
+            row, = trader.read_csv(signal, ["contract_a", "contract_b"])
+            symbols = (row["contract_a"], row["contract_b"])
+            if all(trader.ROOT.fullmatch(symbol) and trader.ROOT.fullmatch(symbol)[1] == root
+                   for symbol, root in zip(symbols, ("CB", "CSC"))):
+                break
+    else:
+        raise ValueError("No prior completed CB/CSC signal for recovery session hours")
+    contracts = [session.ib.contract_factory(secType="FUT", localSymbol=symbol, exchange="CME", currency="USD")
+                 for symbol in symbols]
+    start, _, end = placement_window(session, contracts, now_et)
+    if start > end or now_et() >= start:
+        raise ValueError("Premarket recovery requires time before the placement window opens")
+    session.log("premarket_recovery_deadline", contracts=symbols, window_start=start.isoformat())
+    print(int(start.timestamp() * 1000))
+
+
 def run(session, trader, path=None):
     _, runs, _ = settings()
+    if session.args.command == "recovery-window":
+        recovery_window(session, trader, runs)
+        return
     path_to_ledger = runs.parent / "execution_ledger.json"
     if not path_to_ledger.exists() and any(runs.glob("*/auto_order_tickets.csv")):
         raise ValueError("Execution ledger is missing for existing automated tickets")

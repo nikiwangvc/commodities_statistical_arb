@@ -683,7 +683,7 @@ def execute(session, ticket_path, tickets, confirm):
 def main(argv=None, *, client_factory=make_client, input_fn=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("preview", "place", "requote", "cancel", "export", "flatten"):
+    for name in ("preview", "place", "requote", "cancel", "export", "flatten", "recovery-window"):
         cmd = commands.add_parser(name)
         cmd.add_argument("--auto", action="store_true")
         cmd.add_argument("--scheduled", action="store_true")
@@ -717,6 +717,8 @@ def main(argv=None, *, client_factory=make_client, input_fn=None):
     session = None
     auto_dir = None
     try:
+        if args.command == "recovery-window" and not args.auto:
+            raise ValueError("Recovery window requires auto mode")
         if args.auto:
             config, runs, stop_file = automation.settings()
             auto_dir = runs / automation.now_et().date().isoformat()

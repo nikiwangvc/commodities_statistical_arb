@@ -19,11 +19,22 @@ Set-Location 'C:\Users\25408\orca\commodities_statistical_arb'
 ```
 
 Verify the times in `src/config/paper/automation.json` against the TWS CME
-dairy trading hours. The Monday–Friday tasks start at 09:30, 13:55 and 15:30 ET.
+dairy trading hours. The Monday–Friday tasks start at 09:30, 13:15 and 15:30 ET.
 The earliest automated run is December 1, 2026.
-The pre-close task targets 20 minutes before the broker-reported close.
-If the session closes too early for the default trigger, adjust the trigger
-time in config and run the installer again.
+The tasks use a hidden launcher under the signed-in Windows user. To update
+existing tasks, rerun `.\scripts\paper\install_schedule.ps1` from the repository
+root. The pre-close task starts early enough to recover an incomplete
+premarket before the broker's placement window opens. It logs any recovery
+in `preclose.log` and still targets order placement 20 minutes before close.
+
+Phase logs record each step and its exit code, followed by the phase exit
+code. A start without a matching exit line indicates the process stopped
+before it could log completion. Compare it with Task Scheduler's Last Run Result.
+
+After a missed premarket day, the next completed signal run resumes from the
+last completed run's paired-bar cursor. Review the catch-up signal log.
+Missed entries are recorded without creating stale orders. D1 exits and time
+exits that remain valid for the held contracts can still produce tickets.
 
 The paper account has no real-time CME dairy subscription. The trader tries
 live data first and falls back to delayed bid and ask, which can be up to

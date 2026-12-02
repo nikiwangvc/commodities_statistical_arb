@@ -111,8 +111,10 @@ def test_seeded_d1_snapshots_and_run_daily(amendment_evidence, scenario):
         book = run / "diag_d1"
         daily_signal.main(["--dated-bars", str(archive), "--new-bars", str(new_bars),
                            "--config", "src/config/paper/diag_d1.json", "--pair", "CBCSC",
-                           "--as-of", day, "--since", "2026-12-01",
+                           "--as-of", day, "--since", "2026-11-30", "--since-bar", "2026-11-25",
                            "--positions", str(book / "positions_input.csv"), "--out-dir", str(book)])
+        catchup = paper_auto_report.rows(book / "catchup_signal_log.csv")
+        assert any(row["bar_date"] == "2026-11-30" for row in catchup)
         tickets = paper_auto_report.rows(book / "order_ticket.csv")
         if tickets:
             break
@@ -602,7 +604,8 @@ def test_closing_summary_reconciles_fake_broker(scenario):
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows PowerShell 5.1 phase runner")
-def test_phase_runner_with_fake_commands(tmp_path):
+@pytest.mark.parametrize("recovery", ["none", "resume", "late", "timeout"])
+def test_phase_runner_with_fake_commands(tmp_path, recovery):
     source = Path("scripts/paper/daily_auto.ps1")
     folder = tmp_path / "scripts/paper"
     folder.mkdir(parents=True)
@@ -624,22 +627,66 @@ def test_phase_runner_with_fake_commands(tmp_path):
         "    flag.touch()\n"
         "    raise SystemExit(22)\n")
     (folder / "ingest_topup.py").write_text(
-        "import sys\nif '--last-date' in sys.argv: print('2025-01-01')\n")
+        "import sys, time\n"
+        f"if {recovery == 'timeout'!r}: time.sleep(8)\n"
+        "if '--last-date' in sys.argv: print('2025-01-01')\n")
     (folder / "ib_paper_trader.py").write_text(
-        "import sys\n"
+        "import sys, time\n"
         "from pathlib import Path\n"
+        "if sys.argv[1] == 'recovery-window':\n"
+        f"    if {recovery == 'late'!r}: raise SystemExit(2)\n"
+        f"    print(int((time.time() + {3 if recovery == 'timeout' else 30}) * 1000))\n"
         "if sys.argv[1] == 'export':\n"
         "    (Path(sys.argv[sys.argv.index('--run-dir') + 1]) / 'ibkr').mkdir(exist_ok=True)\n")
     (folder / "paper_auto_report.py").write_text("print('fake snapshot or report')\n")
-    for phase in ("premarket", "preclose", "postclose"):
+    phases = ("premarket", "preclose", "postclose") if recovery == "none" else ("preclose", "postclose")
+    for phase in phases:
         result = subprocess.run(
             [databento_key_store.POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
              "-File", str(folder / source.name), "-Phase", phase],
             text=True, capture_output=True, timeout=30)
         reports = list((tmp_path / config["runs"]).glob(f"*/{phase}.log"))
-        assert result.returncode == 0, (result.stderr, [path.read_text(encoding="utf-8-sig") for path in reports])
+        expected = int(recovery in {"late", "timeout"} and phase == "preclose")
+        assert result.returncode == expected, (result.stderr, [path.read_text(encoding="utf-8-sig") for path in reports])
+        phase_log, = reports
+        assert f"Phase {phase} exit code {expected}" in phase_log.read_text(encoding="utf-8-sig")
     log_rows = paper_auto_report.rows(tmp_path / "data/paper/automation_log.csv")
     assert [(row["phase"], row["status"]) for row in log_rows] == [
-        ("premarket", "ok"), ("preclose", "ok"), ("postclose", "ok")]
-    premarket, = (tmp_path / config["runs"]).glob("*/premarket.log")
-    assert "Trying one day earlier" in premarket.read_text(encoding="utf-8-sig")
+        (phase, "error" if recovery in {"late", "timeout"} and phase == "preclose" else "ok") for phase in phases]
+    run, = (tmp_path / config["runs"]).iterdir()
+    if recovery in {"late", "timeout"}:
+        assert not (run / "premarket.ready").exists()
+        assert not (tmp_path / "fake-quote-called").exists()
+        if recovery == "timeout":
+            assert "Step exit code 124" in (run / "preclose.log").read_text(encoding="utf-8-sig")
+    else:
+        phase_log = run / ("premarket.log" if recovery == "none" else "preclose.log")
+        log_text = phase_log.read_text(encoding="utf-8-sig")
+        assert "Trying one day earlier" in log_text
+        assert "Step exit code 22" in log_text
+        if recovery == "resume":
+            assert "Premarket recovery completed" in log_text
+
+
+@pytest.mark.parametrize(("hour", "minute", "expected"), [(13, 49, 0), (13, 50, 2)])
+def test_recovery_window_uses_broker_session(scenario, capsys, hour, minute, expected):
+    scenario.now = scenario.now.replace(hour=hour, minute=minute)
+    prior = scenario.runs / "2026-11-30"
+    (prior / "main").mkdir(parents=True)
+    (prior / "run_summary.md").touch()
+    (prior / "main/signal_log.csv").write_text("contract_a,contract_b\nCBF7,CSCF7\n")
+    assert scenario.command("recovery-window") == expected
+    assert not scenario.broker.submitted
+    if expected == 0:
+        opens = scenario.now.replace(hour=13, minute=50)
+        assert capsys.readouterr().out.strip() == str(int(opens.timestamp() * 1000))
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows Script Host launcher")
+def test_hidden_launcher_propagates_phase_exit_code(tmp_path):
+    launcher = tmp_path / "daily_auto_hidden.vbs"
+    shutil.copyfile("scripts/paper/daily_auto_hidden.vbs", launcher)
+    (tmp_path / "daily_auto.ps1").write_text("param([string]$Phase)\nif ($Phase -eq 'preclose') { exit 7 }\nexit 9\n")
+    wscript = Path(databento_key_store.POWERSHELL).parents[2] / "wscript.exe"
+    assert subprocess.run([str(wscript), "//B", "//Nologo", str(launcher), "preclose"],
+                          timeout=20).returncode == 7
