@@ -32,6 +32,22 @@ def make_client():
                     self.wrapper.permId2Trade.pop(perm_id)
             return self.reqOpenOrders()
 
+        def accountSummary(self):
+            # ib_async's default tag list omits the P&L tags.
+            request_id = self.client.getReqId()
+            future = self.wrapper.startReq(request_id)
+            self.client.reqAccountSummary(request_id, "All", "NetLiquidation,UnrealizedPnL,RealizedPnL")
+            try:
+                self._run(future)
+                values = list(self.wrapper.acctSummary.values())
+            except Exception:
+                # Some gateways reject the P&L tags. Retain the standard NAV
+                # response if available and leave those tags unavailable.
+                values = []
+            finally:
+                self.client.cancelAccountSummary(request_id)
+            return values if any(row.tag == "NetLiquidation" for row in values) else super().accountSummary()
+
         def fresh_quote(self, contract, seconds, data_type):
             self.reqMarketDataType(data_type)
             self.wrapper.tickers.pop(hash(contract), None)

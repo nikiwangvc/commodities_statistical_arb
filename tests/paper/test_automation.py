@@ -2,6 +2,7 @@
 
 from collections import Counter
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 import csv
 import gzip
 import json
@@ -599,8 +600,99 @@ def test_closing_summary_reconciles_fake_broker(scenario):
     state = json.loads((scenario.runs.parent / "execution_ledger.json").read_text())
     assert not paper_auto_report.report(scenario.run, state)
     summary = (scenario.run / "daily_summary.md").read_text(encoding="utf-8")
-    assert "Net liquidation 9739954 USD" in summary
+    assert "NAV snapshot 9739954 USD · received " in summary
+    assert "NAV differences between snapshots are not P&L" in summary
+    assert "IBKR Account · daily unavailable" in summary
     assert "Broker minus ledger position lots: zero" in summary
+
+
+def test_pnl_export_and_report_use_broker_marks(scenario, amendment_evidence):
+    scenario.runs = amendment_evidence
+    ledger = paper_auto_report.seed_ledger(scenario.runs)
+    broker = scenario.broker
+    contracts = [broker.contract_factory(localSymbol=symbol, exchange="CME", currency="USD")
+                 for symbol in ("CBF7", "CSCF7")]
+    contracts[0].conId, contracts[1].conId = 501, 502
+    broker.positions = [NS(contract=contract, position=qty, avgCost=0)
+                        for contract, qty in zip(contracts, (1, -2))]
+    broker.reqPnL = lambda *_: NS(dailyPnL=-15, unrealizedPnL=-268.6, realizedPnL=0)
+    summary = broker.accountSummary()
+    summary.append(NS(tag="UnrealizedPnL", currency="USD", value="-270", account=broker.accounts[0]))
+    broker.accountSummary = lambda: summary
+    broker.reqPnLSingle = lambda _acct, _model, conid: {
+        501: NS(dailyPnL=-10, unrealizedPnL=-20, realizedPnL=0, position=1, value=27175),
+        502: NS(dailyPnL=-5, unrealizedPnL=-248.6, realizedPnL=0, position=-2, value=-63500),
+    }[conid]
+    closed = []
+    broker.cancelPnL = lambda *_: closed.append("account")
+    broker.cancelPnLSingle = lambda _acct, _model, conid: closed.append(conid)
+    assert scenario.command("export", "--closing") == 0
+    assert closed == ["account", 501, 502]
+    pnl = paper_auto_report.rows(scenario.run / "ibkr/ib_api_pnl.csv")
+    assert [row["unrealizedPnL"] for row in pnl] == ["-268.6", "-20", "-248.6"]
+    assert all(row["Timestamp"].endswith("+00:00") for row in pnl)
+    tags = paper_auto_report.rows(scenario.run / "ibkr/account_summary.csv")
+    assert [row["Value"] for row in tags] == [broker.equity, "-270", "unavailable"]
+    assert tags[1]["Timestamp"].endswith("+00:00")
+    assert tags[2]["Timestamp"] == "unavailable"
+    assert not paper_auto_report.report(scenario.run, json.loads(ledger.read_text()))
+    summary = (scenario.run / "daily_summary.md").read_text(encoding="utf-8")
+    for item in ("daily -15", "average open fill cost 135.975", "average open fill cost 1.5825",
+                 "mark 135.875", "commissions 8.88 USD", "unrealized -220.00 USD",
+                 "reconciliation item for account", "Starting NAV of 1,000,000 is assumed"):
+        assert item in summary
+
+
+def test_pnl_timeout_retains_only_observed_values(monkeypatch):
+    calls = []
+    broker = NS(reqPnL=lambda *_: NS(dailyPnL=-15, unrealizedPnL=float("nan"), realizedPnL=1.79e308),
+                cancelPnL=lambda *_: calls.append("cancel"))
+    session = NS(accounts=("DU9999999",), ib=broker, log=lambda *_, **__: None)
+    session.request = lambda name, *args, **_: getattr(broker, name)(*args)
+    row, = trader.export_pnl(session, [], seconds=0)
+    assert (row["dailyPnL"], row["unrealizedPnL"], row["realizedPnL"]) == ("-15", "unavailable", "unavailable")
+    assert calls == ["cancel"]
+
+
+@pytest.mark.parametrize("reject_tags", [False, True])
+def test_account_summary_requests_explicit_pnl_tags(monkeypatch, reject_tags):
+    requests = []
+    value = NS(tag="NetLiquidation", value="1000189.91", currency="USD", account="DU9999999")
+
+    class Transport:
+        def __init__(self):
+            self.client = NS(getReqId=lambda: 42, reqAccountSummary=lambda *args: requests.append(args),
+                             cancelAccountSummary=lambda request_id: requests.append(("cancel", request_id)))
+            self.wrapper = NS(startReq=lambda request_id: request_id, acctSummary={"nav": value})
+
+        def _run(self, future):
+            if reject_tags:
+                raise ValueError("Unsupported summary tags")
+            assert future == 42
+
+        def accountSummary(self):
+            requests.append(("fallback",))
+            return [value]
+
+    monkeypatch.setitem(sys.modules, "ib_async", NS(IB=Transport, Contract=NS, Order=NS))
+    assert ib_paper_client.make_client().accountSummary() == [value]
+    assert requests[:2] == [(42, "All", "NetLiquidation,UnrealizedPnL,RealizedPnL"), ("cancel", 42)]
+    assert requests[2:] == ([("fallback",)] if reject_tags else [])
+
+
+def test_ledger_realized_uses_fill_basis_and_preserves_missing_commission(scenario, amendment_evidence):
+    scenario.runs = amendment_evidence
+    batches = json.loads(paper_auto_report.seed_ledger(scenario.runs).read_text())
+    cb_leg = batches[0]["legs"][0]
+    source = cb_leg["orders"][0]["fills"][0]
+    closing = dict(source, ExecID="fake-close", DateTime="2026-12-01T19:10:00+00:00",
+                   Side="SELL", TradePrice="136.975", Commission="")
+    cb_leg["orders"].append(dict(ref="fake-close", side="SELL", filled=1, fills=[closing]))
+    lots, realized, commissions, _ = paper_auto_report.paper_ledger_pnl.inventory(
+        scenario.run, batches, paper_auto_report.rows)
+    assert not lots["CBF7"]
+    assert realized == Decimal("200")
+    assert commissions is None
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows PowerShell 5.1 phase runner")
