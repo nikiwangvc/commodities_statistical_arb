@@ -19,7 +19,7 @@ Set-Location 'C:\Users\25408\orca\commodities_statistical_arb'
 ```
 
 Verify the times in `src/config/paper/automation.json` against the TWS CME
-dairy trading hours. The Monday–Friday tasks start at 09:30, 13:15 and 15:30 ET.
+dairy trading hours. The Monday–Friday tasks start at 15:30 (data and signal), 15:55 (pre-close, with premarket recovery before the 16:20 placement window) and 17:30 ET (post-close).
 The earliest automated run is December 1, 2026.
 The tasks use a hidden launcher under the signed-in Windows user. To update
 existing tasks, rerun `.\scripts\paper\install_schedule.ps1` from the repository
