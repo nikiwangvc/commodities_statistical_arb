@@ -64,7 +64,13 @@ function Invoke-Bounded {
         if ($_ -match '["\r\n]') { throw 'Unsupported character in automation argument' }
         '"' + $_ + '"'
     }
+    if ($recoveryDeadline -and !$AllowStopped) {
+        $remaining = [math]::Floor(($recoveryDeadline - [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) / 1000)
+        if ($remaining -le 0) { throw 'Premarket recovery reached the placement window' }
+        $Seconds = [int][math]::Min($Seconds, $remaining)
+    }
     Write-PhaseLog ("Starting " + ($Arguments -join ' '))
+    $proc = $null
     try {
         $process = @{
             FilePath = $Program; ArgumentList = $quoted; WorkingDirectory = $repo
@@ -75,13 +81,17 @@ function Invoke-Bounded {
         $null = $proc.Handle
         if (!$proc.WaitForExit($Seconds * 1000)) {
             & (Join-Path $env:SystemRoot 'System32/taskkill.exe') /PID $proc.Id /T /F | Out-Null
+            Write-PhaseLog "Step exit code 124 (timed out after $Seconds seconds)"
             throw "Timed out after $Seconds seconds"
         }
+        Write-PhaseLog "Step exit code $($proc.ExitCode)"
         $stdout = @(Get-Content -LiteralPath $out)
         foreach ($line in $stdout) { Write-PhaseLog $line }
         foreach ($line in (Get-Content -LiteralPath $err)) { Write-PhaseLog $line }
-        Write-PhaseLog "Exit code $($proc.ExitCode)"
         [pscustomobject]@{ Code = $proc.ExitCode; Output = $stdout }
+    } catch {
+        if (!$proc) { Write-PhaseLog 'Step exit code 1 (process did not start)' }
+        throw
     } finally {
         if ($proc) { $proc.Dispose() }
         foreach ($file in @($out, $err)) {
@@ -99,67 +109,85 @@ function Require-Success($Result, [string]$Step) {
     if ($Result.Code -ne 0) { throw "$Step failed with exit code $($Result.Code)" }
 }
 
+function Invoke-Premarket {
+    if (Test-Path -LiteralPath $ready) { Remove-Item -LiteralPath $ready }
+    $seam = Invoke-Python ingest_topup @('--last-date')
+    Require-Success $seam 'Resolve top-up seam'
+    $start = $seam.Output[-1].Trim()
+    $end = [datetime]::ParseExact($day, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
+    $published = $false
+    for ($attempt = 0; $attempt -lt 2; $attempt++) {
+        $endDay = $end.ToString('yyyy-MM-dd')
+        if ($endDay -le $start) {
+            Write-PhaseLog 'Earlier end reaches the active seam. Using the active bars.'
+            $published = $true
+            break
+        }
+        $scope = @('--start', $start, '--end', $endDay)
+        $quote = Invoke-Python databento_topup (@('--quote', '--key-from-store') + $scope) 420
+        if ($quote.Code -eq 22) {
+            Write-PhaseLog "Data unavailable for exclusive end $endDay. Trying one day earlier."
+            $end = $end.AddDays(-1)
+            continue
+        }
+        Require-Success $quote 'Top-up quote'
+        $download = Invoke-Python databento_topup (@('--execute', '--key-from-store') + $scope) 520
+        if ($download.Code -eq 22) {
+            Write-PhaseLog "Download preflight was unavailable for $endDay. Trying one day earlier."
+            $end = $end.AddDays(-1)
+            continue
+        }
+        Require-Success $download 'Top-up download'
+        $closed = @()
+        foreach ($date in $config.closed_dates) { $closed += @('--closed-date', $date) }
+        $ingest = Invoke-Python ingest_topup ($scope + $closed + @('--automation')) 600
+        if ($ingest.Code -eq 22) {
+            Write-PhaseLog "Eligible daily data unavailable for exclusive end $endDay. Trying one day earlier."
+            $end = $end.AddDays(-1)
+            continue
+        }
+        Require-Success $ingest 'Top-up ingest'
+        $published = $true
+        break
+    }
+    if (!$published) { throw 'Incremental data unavailable after the earlier-end retry' }
+    Require-Success (Invoke-Python paper_auto_report @('snapshots')) 'Prepare position snapshots'
+    $signal = Invoke-Bounded -Program $ps51 -Arguments @(
+        '-NoProfile', '-NonInteractive', '-File', "$repo/scripts/paper/run_daily.ps1", '-RunDate', $day
+    ) -Seconds 600
+    Require-Success $signal 'Build daily signals'
+    if ($recoveryDeadline -and [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() -ge $recoveryDeadline) {
+        throw 'Premarket recovery reached the placement window'
+    }
+    Set-Content -Encoding ascii -LiteralPath $ready -Value $day
+}
+
 $phaseLock = $null
+$recoveryDeadline = $null
 $fault = $null
 try {
+    Write-PhaseLog "Phase $Phase started for $day ET (PID $PID)"
     $phaseLock = [IO.File]::Open((Join-Path $paper 'automation_phase.lock'),
                                [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
-    Write-PhaseLog "Phase $Phase started for $day ET"
     Assert-Running
     $broker = @('--auto', '--run-dir', $run, '--port', "$($config.port)", '--client-id', "$($config.client_id)")
     switch ($Phase) {
         'premarket' {
-            if (Test-Path -LiteralPath $ready) { Remove-Item -LiteralPath $ready }
-            $seam = Invoke-Python ingest_topup @('--last-date')
-            Require-Success $seam 'Resolve top-up seam'
-            $start = $seam.Output[-1].Trim()
-            $end = [datetime]::ParseExact($day, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
-            $published = $false
-            for ($attempt = 0; $attempt -lt 2; $attempt++) {
-                $endDay = $end.ToString('yyyy-MM-dd')
-                if ($endDay -le $start) {
-                    Write-PhaseLog 'Earlier end reaches the active seam. Using the active bars.'
-                    $published = $true
-                    break
-                }
-                $scope = @('--start', $start, '--end', $endDay)
-                $quote = Invoke-Python databento_topup (@('--quote', '--key-from-store') + $scope) 420
-                if ($quote.Code -eq 22) {
-                    Write-PhaseLog "Data unavailable for exclusive end $endDay. Trying one day earlier."
-                    $end = $end.AddDays(-1)
-                    continue
-                }
-                Require-Success $quote 'Top-up quote'
-                $download = Invoke-Python databento_topup (@('--execute', '--key-from-store') + $scope) 520
-                if ($download.Code -eq 22) {
-                    Write-PhaseLog "Download preflight was unavailable for $endDay. Trying one day earlier."
-                    $end = $end.AddDays(-1)
-                    continue
-                }
-                Require-Success $download 'Top-up download'
-                $closed = @()
-                foreach ($date in $config.closed_dates) { $closed += @('--closed-date', $date) }
-                $ingest = Invoke-Python ingest_topup ($scope + $closed + @('--automation')) 600
-                if ($ingest.Code -eq 22) {
-                    Write-PhaseLog "Eligible daily data unavailable for exclusive end $endDay. Trying one day earlier."
-                    $end = $end.AddDays(-1)
-                    continue
-                }
-                Require-Success $ingest 'Top-up ingest'
-                $published = $true
-                break
-            }
-            if (!$published) { throw 'Incremental data unavailable after the earlier-end retry' }
-            Require-Success (Invoke-Python paper_auto_report @('snapshots')) 'Prepare position snapshots'
-            $signal = Invoke-Bounded -Program $ps51 -Arguments @(
-                '-NoProfile', '-NonInteractive', '-File', "$repo/scripts/paper/run_daily.ps1", '-RunDate', $day
-            ) -Seconds 600
-            Require-Success $signal 'Build daily signals'
-            Set-Content -Encoding ascii -LiteralPath $ready -Value $day
+            Invoke-Premarket
         }
         'preclose' {
             if (!(Test-Path -LiteralPath $ready) -or (Get-Content -Raw -LiteralPath $ready).Trim() -ne $day) {
-                throw 'Premarket did not complete for this run'
+                Write-PhaseLog 'Premarket incomplete. Checking the recovery window.'
+                $window = Invoke-Python ib_paper_trader (@('recovery-window') + $broker) 75
+                Require-Success $window 'Check premarket recovery window'
+                $recoveryDeadline = [long]$window.Output[-1]
+                if ($recoveryDeadline -le [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) {
+                    throw 'Premarket recovery has no future placement-window deadline'
+                }
+                Write-PhaseLog "Premarket recovery started. Window opens at $([DateTimeOffset]::FromUnixTimeMilliseconds($recoveryDeadline))"
+                Invoke-Premarket
+                $recoveryDeadline = $null
+                Write-PhaseLog 'Premarket recovery completed'
             }
             Require-Success (Invoke-Python ib_paper_trader (@('export') + $broker)) 'Pre-close export'
             $preclose = Join-Path $run 'ibkr_preclose'
@@ -189,9 +217,11 @@ try {
     Send-PhaseNotification "$day $Phase stopped. See $log"
 } finally {
     if ($phaseLock) { $phaseLock.Dispose() }
+    $exitCode = if ($fault) { 1 } else { 0 }
+    Write-PhaseLog "Phase $Phase exit code $exitCode"
     $status = if ($fault) { 'error' } else { 'ok' }
     [pscustomobject]@{ time_utc = [datetime]::UtcNow.ToString('o'); run_date = $day; phase = $Phase
                        status = $status; message = $fault } |
         Export-Csv -NoTypeInformation -Append -Encoding utf8 -LiteralPath $automationLog
 }
-if ($fault) { exit 1 }
+exit $exitCode

@@ -5,11 +5,12 @@ $ErrorActionPreference = 'Stop'
 $config = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../../src/config/paper/automation.json') | ConvertFrom-Json
 $repo = [IO.Path]::GetFullPath($config.repo)
 $runner = Join-Path $repo 'scripts/paper/daily_auto.ps1'
-$ps51 = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+$launcher = Join-Path $repo 'scripts/paper/daily_auto_hidden.vbs'
+$wscript = Join-Path $env:SystemRoot 'System32/wscript.exe'
 if ([TimeZoneInfo]::Local.Id -ne $config.timezone) {
     throw "Set Windows local time zone to $($config.timezone) before registering the weekly local-time triggers."
 }
-foreach ($path in @($runner, $config.python)) {
+foreach ($path in @($runner, $launcher, $wscript, $config.python)) {
     if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing $path" }
 }
 $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
@@ -27,8 +28,8 @@ foreach ($phase in $times.Keys) {
     $at = [datetime]::ParseExact("$firstDay $($times[$phase])", 'yyyy-MM-dd HH:mm',
                                 [Globalization.CultureInfo]::InvariantCulture)
     $trigger = New-ScheduledTaskTrigger -Weekly -WeeksInterval 1 -DaysOfWeek Monday,Tuesday,Wednesday,Thursday,Friday -At $at
-    $args = "-NoProfile -NonInteractive -File ""$runner"" -Phase $phase"
-    $action = New-ScheduledTaskAction -Execute $ps51 -Argument $args -WorkingDirectory $repo
+    $args = "//B //Nologo ""$launcher"" $phase"
+    $action = New-ScheduledTaskAction -Execute $wscript -Argument $args -WorkingDirectory $repo
     $task = @{
         TaskName = "P010 CB-CSC Paper $phase"; Trigger = $trigger; Action = $action
         Principal = $principal; Settings = $settings; Force = $true
