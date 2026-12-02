@@ -40,3 +40,4 @@ date,task_title,task_type,agent,model,outcome,retries,minutes,notes
 2026-11-30,T-O follow-up delayed-quote fallback (error 354),bug fix with real repro,codex,gpt-6.2-sol,succeeded,0,,"commit 07920b7; no CME real-time subscription; allow_delayed_quotes=true for paper; 97 tests"
 2026-11-30,T-O follow-up D1 ledger bootstrap,bug fix with real repro,codex,gpt-6.2-sol,succeeded,0,,"commit 58987f5; seed-ledger for manual D1 fills; 99 tests"
 2026-12-01,T-O follow-up hidden tasks + premarket recovery,bug fix with real repro,codex,gpt-6.2-sol,succeeded,0,,"commit b44733e; 2026-12-01 premarket killed 0xC000013A (window closed); coordinator set schedule 15:30/15:55/17:30; 105 tests"
+2026-12-01,T-O follow-up broker vs ledger P&L reporting,implementation,codex,gpt-6.2-sol,succeeded,0,,"commit e08c41c; reqPnL/reqPnLSingle; coordinator set tolerance to USD 1 (brief lost the value); 110 tests"

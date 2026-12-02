@@ -8,6 +8,8 @@ if __package__:
 else:
     import ibkr_mapping as mapping
 
+PNL_TOLERANCE_USD = Decimal("1.00")  # broker vs ledger unrealized P&L tolerance (Pu, 2026-12-01)
+
 
 def number(value):
     try:
@@ -103,7 +105,7 @@ def describe(run, batches, read, nav):
     usd = nav and nav[0]["Currency"] == "USD"
 
     def reconcile(name, broker, ledger):
-        if broker is not None and ledger is not None and abs(broker - ledger) > mapping.CENT:
+        if broker is not None and ledger is not None and abs(broker - ledger) > PNL_TOLERANCE_USD:
             residuals.append(f"- Unrealized P&L reconciliation item for {name} · IBKR minus ledger "
                              f"{money(broker - ledger)}. Check mark timing, settlement versus last, and cost basis.")
 
