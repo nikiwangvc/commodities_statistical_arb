@@ -9,10 +9,11 @@ import json
 from pathlib import Path
 
 if __package__:
-    from . import ibkr_mapping as mapping
+    from . import ibkr_mapping as mapping, paper_ledger_pnl
     from .paper_auto_execution import BOOKS, atomic_json, now_et, settings
 else:
     import ibkr_mapping as mapping
+    import paper_ledger_pnl
     from paper_auto_execution import BOOKS, atomic_json, now_et, settings
 
 
@@ -175,11 +176,18 @@ def report(run, batches, phase_error=None):
             unexplained.append(ref)
     if not trade_counts:
         lines.append("- No executions dated today.")
-    lines.extend(f"- Position {row['LocalSymbol']} {row['Qty']}" for row in positions)
-    lines.extend(f"- Net liquidation {row['NetLiquidation']} {row['Currency']}" for row in nav)
+    lines.extend(f"- Position {row['LocalSymbol']} {row['Qty']} · IBKR raw average cost "
+                 f"{row.get('AvgCost') or 'unavailable'}" for row in positions)
+    lines.extend(f"- NAV snapshot {row['NetLiquidation']} {row['Currency']} · "
+                 f"received {row.get('Timestamp', 'unavailable')}" for row in nav)
+    if not nav:
+        lines.append("- NAV snapshot unavailable.")
+    pnl_lines, pnl_residuals = paper_ledger_pnl.describe(run, batches, rows, nav)
+    lines.extend(pnl_lines)
     lines.extend(["", "## Reconciliation residuals", ""])
-    failed = not nav
-    if (out / "flex_positions_raw.csv").exists() and nav:
+    lines.extend(pnl_residuals)
+    failed = not nav or nav[0]["NetLiquidation"] == "unavailable"
+    if (out / "flex_positions_raw.csv").exists():
         actual = {row["LocalSymbol"]: Decimal(row["Qty"]) for row in positions if Decimal(row["Qty"])}
         expected = expected_positions(batches)
         differences = {symbol: actual.get(symbol, 0) - expected.get(symbol, 0)
@@ -188,7 +196,8 @@ def report(run, batches, phase_error=None):
         lines.append(f"- Broker minus ledger position lots: {differences or 'zero'}")
         failed |= bool(differences)
     else:
-        lines.append("- Closing position or NAV evidence unavailable.")
+        lines.append("- Closing position evidence unavailable.")
+        failed = True
     for ref, (_, order) in known.items():
         if order["date"] != run.name:
             continue
@@ -198,10 +207,6 @@ def report(run, batches, phase_error=None):
     if unexplained:
         lines.append("- Unattributed executions: " + ", ".join(sorted(set(unexplained))))
         failed = True
-    opening = rows(run / "ibkr_preclose" / "flex_nav_raw.csv")
-    if opening and nav and opening[0]["Currency"] == nav[0]["Currency"]:
-        nav_change = Decimal(nav[0]["NetLiquidation"]) - Decimal(opening[0]["NetLiquidation"])
-        lines.append(f"- Net liquidation change since pre-close export: {nav_change} {nav[0]['Currency']}")
     audit = run / "ibkr_paper.jsonl"
     events = {"failure", "response_error", "broker_message", "position_residual", "entry_outcome"}
     entries = [json.loads(line) for line in audit.read_text(encoding="utf-8").splitlines()] if audit.exists() else []

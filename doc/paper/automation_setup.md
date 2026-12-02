@@ -52,7 +52,10 @@ Retain `data/paper/execution_ledger.json` with the daily run directories.
 After-close decisions can submit their follow-up in the next eligible window.
 Review any unfilled follow-up in TWS and reconcile the ledger before resuming
 automation. The closing report reconciles IBKR fills, order quantities and
-positions to the execution ledger and reports account NAV.
+positions to the execution ledger. It shows IBKR daily, realized and unrealized
+P&L separately from timestamped NAV snapshots. The ledger view uses archived
+fills and commissions, with marks implied by IBKR position values. Treat the
+opening NAV of 1,000,000 as assumed until verified.
 
 To stop the automation, create `data/paper/STOP` or run the uninstaller from
 the repository root. Review working orders and positions directly in TWS

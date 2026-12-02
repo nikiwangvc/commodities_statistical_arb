@@ -413,6 +413,61 @@ def check_positions(session, ticket_path, tickets, positions, executions, workin
             raise ValueError("Unrelated open order in a strategy contract")
 
 
+def pnl_number(value):
+    try:
+        number = D(value)
+        return str(number) if abs(number) < Decimal("1e100") else "unavailable"
+    except (ValueError, ArithmeticError):
+        return "unavailable"
+
+
+def export_pnl(session, positions, *, seconds=5):
+    fields = ("dailyPnL", "unrealizedPnL", "realizedPnL")
+    requests = [("account", "", None, fields)]
+    requests += [("position", row.contract.localSymbol, row.contract.conId, (*fields, "value", "position"))
+                 for row in positions if re.fullmatch(r"(CB|CSC)[FGHJKMNQUVXZ]\d{1,4}", row.contract.localSymbol)
+                 and row.position]
+    subscriptions = []
+    output = []
+    try:
+        for scope, symbol, conid, metrics in requests:
+            args = (session.accounts[0], "") if conid is None else (session.accounts[0], "", conid)
+            row = dict(Scope=scope, LocalSymbol=symbol, Timestamp="unavailable",
+                       **{key: "unavailable" for key in (*fields, "value", "position")})
+            output.append(row)
+            request, cancel = ("reqPnL", "cancelPnL") if conid is None else ("reqPnLSingle", "cancelPnLSingle")
+            try:
+                subscription = session.request(request, *args, request=symbol or "account")
+            except Exception as error:
+                session.log("pnl_unavailable", scope=scope, symbol=symbol, message=str(error))
+                continue
+            subscriptions.append((subscription, row, metrics, cancel, args))
+        deadline = monotonic() + seconds
+        while subscriptions:
+            for subscription, row, metrics, _, _ in subscriptions:
+                values = {key: pnl_number(getattr(subscription, key, None)) for key in metrics}
+                if all(values[key] == "unavailable" for key in metrics if key != "position"):
+                    continue
+                if row["Timestamp"] == "unavailable" or any(row[key] != value for key, value in values.items()):
+                    row.update(values, Timestamp=datetime.now(timezone.utc).isoformat())
+            remaining = deadline - monotonic()
+            if remaining <= 0 or all(all(row[key] != "unavailable" for key in metrics)
+                                     for _, row, metrics, _, _ in subscriptions):
+                break
+            try:
+                session.ib.sleep(min(0.1, remaining))
+            except Exception as error:
+                session.log("pnl_unavailable", message=str(error))
+                break
+    finally:
+        for _, row, _, cancel, args in subscriptions:
+            try:
+                session.request(cancel, *args, request=row["LocalSymbol"] or "account")
+            except Exception as error:
+                session.log("pnl_cancel_failed", message=str(error))
+    return output
+
+
 def export(session, run_dir, *, broker_state=None):
     out = run_dir / "ibkr"
     out.mkdir(exist_ok=True)
@@ -421,7 +476,19 @@ def export(session, run_dir, *, broker_state=None):
         executions, positions = session.executions(), session.positions()
     else:
         working, completed, executions, positions = broker_state
-    summary = session.request("accountSummary")
+    try:
+        summary = session.request("accountSummary")
+    except Exception as error:
+        session.log("account_summary_unavailable", message=str(error))
+        summary = []
+    received = datetime.now(timezone.utc).isoformat()
+    tags = []
+    for tag in ("NetLiquidation", "UnrealizedPnL", "RealizedPnL"):
+        matches = [row for row in summary if row.tag == tag and row.account == session.accounts[0]]
+        value = pnl_number(matches[0].value) if len(matches) == 1 else "unavailable"
+        tags.append(dict(Tag=tag, Value=value, Currency=matches[0].currency if len(matches) == 1 else "unavailable",
+                         Timestamp=received if value != "unavailable" else "unavailable"))
+    pnl = export_pnl(session, positions)
     day = (automation.now_et() if getattr(session.args, "auto", False)
            else datetime.now(automation.ET)).date().isoformat()
     contracts = {}
@@ -472,10 +539,8 @@ def export(session, run_dir, *, broker_state=None):
                           CommissionCurrency=report.currency if report.execId == ex.execId else ""))
     orders = [dict(order_row(trade), OrderRef=session.references(trade.order))
               for trade in [*working, *completed]]
-    nav = [dict(Date=day, NetLiquidation=row.value, Currency=row.currency) for row in summary
-           if row.tag == "NetLiquidation" and row.account == session.accounts[0]]
-    if len(nav) != 1:
-        raise ValueError("Expected one account NetLiquidation value")
+    nav = [dict(Date=day, NetLiquidation=tags[0]["Value"], Currency=tags[0]["Currency"],
+                Timestamp=tags[0]["Timestamp"])]
     write("ib_api_executions.csv", "OrderID PermID OrderRef ExecID DateTime LocalSymbol Expiry Multiplier "
           "PriceMagnifier Currency Side Quantity TradePrice Commission CommissionCurrency", fills)
     write("broker_orders_raw.csv", "OrderID PermID OrderRef Status WhyHeld ErrorText LocalSymbol "
@@ -483,7 +548,9 @@ def export(session, run_dir, *, broker_state=None):
     write("flex_positions_raw.csv", "AsOf LocalSymbol Qty AvgCost",
           (dict(AsOf=day, LocalSymbol=row.contract.localSymbol, Qty=row.position, AvgCost=row.avgCost)
            for row in positions))
-    write("flex_nav_raw.csv", "Date NetLiquidation Currency", nav)
+    write("flex_nav_raw.csv", "Date NetLiquidation Currency Timestamp", nav)
+    write("account_summary.csv", "Tag Value Currency Timestamp", tags)
+    write("ib_api_pnl.csv", "Scope LocalSymbol Timestamp dailyPnL unrealizedPnL realizedPnL value position", pnl)
     write("position_dates.csv", "date", [dict(date=day)])
     write("contract_snapshot.csv", "local_symbol conid symbol exchange currency expiry multiplier price_magnifier "
           "min_tick bid ask last", snapshots.values())
