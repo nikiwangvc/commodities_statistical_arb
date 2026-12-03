@@ -44,6 +44,13 @@ the receipt timestamp. After subscribing, verify live quotes in TWS and set
 `allow_delayed_quotes` to `false` in `src/config/paper/automation.json` to
 require live data for automated placement, manual requotes and midpoint flattening.
 
+From December 3, the automated trader retries two-sided quotes every
+60 seconds until 10 minutes before close. It then uses the same-day delayed
+last trade or the ticket reference close for any leg without a usable quote.
+The trader checks prices for the whole spread before submitting and records
+each fallback in the audit and daily summary. An unplaced exit can carry
+forward while its original position is still held.
+
 Supervise the first day. Verify the premarket signal logs, the quote type and
 DAY limits in the pre-close audit, and the closing export and residuals in
 `data/paper/runs/<date>/daily_summary.md`. Each run also has phase logs and

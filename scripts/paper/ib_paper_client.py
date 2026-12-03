@@ -2,6 +2,7 @@
 
 import logging
 from time import monotonic
+from zoneinfo import ZoneInfo
 
 
 def make_client():
@@ -48,7 +49,7 @@ def make_client():
                 self.client.cancelAccountSummary(request_id)
             return values if any(row.tag == "NetLiquidation" for row in values) else super().accountSummary()
 
-        def fresh_quote(self, contract, seconds, data_type):
+        def fresh_quote(self, contract, seconds, data_type, *, last_trade_day=None):
             self.reqMarketDataType(data_type)
             self.wrapper.tickers.pop(hash(contract), None)
             ticker = self.reqMktData(contract)
@@ -78,10 +79,19 @@ def make_client():
                     self.sleep(min(0.2, max(0, deadline - monotonic())))
                     if unavailable:
                         raise TimeoutError("IBKR error 354: market data is not subscribed")
+                    if last_trade_day is not None:
+                        stamp = ticker.delayedLastTimestamp
+                        if (ticker.marketDataType in {3, 4} and 0 < ticker.last < 1e20
+                                and stamp and stamp.tzinfo
+                                and stamp.astimezone(ZoneInfo("America/New_York")).date() == last_trade_day):
+                            return ticker
+                        continue
                     if (ticker.marketDataType in accepted_types and sides == expected
                             and 0 < ticker.bid <= ticker.ask < 1e20):
                         return ticker
-                raise TimeoutError("No two-sided quote within the market-data timeout")
+                raise TimeoutError("No same-day delayed last trade within the market-data timeout"
+                                   if last_trade_day is not None else
+                                   "No two-sided quote within the market-data timeout")
             finally:
                 self.errorEvent -= record_error
                 ticker.updateEvent -= record_ticks

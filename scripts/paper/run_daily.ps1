@@ -174,6 +174,9 @@ try {
             Select-Object -First 1
         if ($previous) {
             $arguments += @('--since', $previous.Name)
+            if ($book -ne 'shadow') {
+                $arguments += @('--previous-book-signal', (Join-Path $previous.FullName "$book/signal_log.csv"))
+            }
             $cursorPath = Join-Path $previous.FullName "$book/paired_bar_cursor.txt"
             $cursor = if (Test-Path -LiteralPath $cursorPath) {
                 (Get-Content -Raw -LiteralPath $cursorPath).Trim()

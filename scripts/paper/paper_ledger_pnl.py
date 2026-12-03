@@ -59,17 +59,18 @@ def inventory(run, batches, read):
             quantities[ref] += qty
             qty *= 1 if side == "BUY" else -1
             queue = lots[symbol]
+            fee = number(fill["Commission"]) if fill["CommissionCurrency"] == "USD" else None
+            fee_per_lot = fee / abs(qty) if fee is not None else None
             while qty and queue and qty * queue[0][0] < 0:
-                held, basis = queue.popleft()
+                held, basis, open_fee_per_lot = queue.popleft()
                 closed = min(abs(held), abs(qty)) * (1 if held > 0 else -1)
                 realized += closed * (px - basis) * point
                 qty += closed
                 if held != closed:
-                    queue.appendleft((held - closed, basis))
+                    queue.appendleft((held - closed, basis, open_fee_per_lot))
             if qty:
-                queue.append((qty, px))
-            fee = number(fill["Commission"])
-            if fee is None or fill["CommissionCurrency"] != "USD":
+                queue.append((qty, px, fee_per_lot))
+            if fee is None:
                 fees_known = False
             else:
                 commissions += fee
@@ -110,12 +111,15 @@ def describe(run, batches, read, nav):
                              f"{money(broker - ledger)}. Check mark timing, settlement versus last, and cost basis.")
 
     total = Decimal(0) if lots is not None and (out / "flex_positions_raw.csv").is_file() else None
+    gross_total = total
     for symbol in sorted(positions | by_symbol.keys() | (lots or {}).keys()):
         queue = (lots or {}).get(symbol, ())
         if not queue and symbol not in positions and symbol not in by_symbol:
             continue
-        qty = sum(q for q, _ in queue)
-        basis = sum(q * px for q, px in queue) / qty if qty else None
+        qty = sum(q for q, _, _ in queue)
+        basis = sum(q * px for q, px, _ in queue) / qty if qty else None
+        open_fees = sum(abs(q) * fee for q, _, fee in queue) if all(
+            fee is not None for _, _, fee in queue) else None
         row = by_symbol.get(symbol, {})
         value = number(row.get("value"))
         point = multipliers.get(symbol)
@@ -125,18 +129,22 @@ def describe(run, batches, read, nav):
             candidate = value / (qty * point)
             if candidate > 0:
                 mark = candidate
-        unrealized = (mark - basis) * qty * point if mark is not None else None
+        gross = (mark - basis) * qty * point if mark is not None else None
+        unrealized = gross - open_fees if gross is not None and open_fees is not None else None
         if total is not None:
             total = total + unrealized if unrealized is not None else None
+        if gross_total is not None:
+            gross_total = gross_total + gross if gross is not None else None
         lines.append(f"- Ledger {symbol} · average open fill cost {basis if basis is not None else 'unavailable'} · "
-                     f"unrealized {money(unrealized)} · mark {mark if mark is not None else 'unavailable'} "
+                     f"unrealized {money(unrealized)} (after open commissions) · "
+                     f"mark {mark if mark is not None else 'unavailable'} "
                      f"(IBKR reqPnLSingle position value / signed lots / point value, "
                      f"API receipt {row.get('Timestamp', 'unavailable')})")
         if usd:
             reconcile(symbol, number(row.get("unrealizedPnL")), unrealized)
     if usd:
         reconcile("account", number(account.get("unrealizedPnL")), total)
-    net = realized + total - commissions if None not in (realized, total, commissions) else None
+    net = realized + gross_total - commissions if None not in (realized, gross_total, commissions) else None
     lines.append(f"- Ledger to date · FIFO realized before commissions {money(realized)} · "
                  f"unrealized {money(total)} · commissions {money(commissions)} · net P&L {money(net)}")
     return lines, residuals

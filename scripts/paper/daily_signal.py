@@ -632,6 +632,7 @@ def main(argv=None):
     parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument("--since", type=date.fromisoformat, help="Last completed run for this book")
     parser.add_argument("--since-bar", type=date.fromisoformat, help="Latest paired bar evaluated by that run")
+    parser.add_argument("--previous-book-signal", type=Path, help="Prior completed signal for an unplaced exit")
     args = parser.parse_args(argv)
     if args.since and args.since >= args.as_of:
         parser.error("--since must precede --as-of")
@@ -704,8 +705,20 @@ def main(argv=None):
                 result.orders = replay.entry_orders(target)
             else:
                 replay.reconcile(result, actual)
-        if missed and not (diagnostic and (amendment or main_has_priority)):
-            recover_missed_exit(replay, result, missed, actual)
+        if not (diagnostic and (amendment or main_has_priority)):
+            carried = []
+            if args.previous_book_signal and args.as_of >= date(2026, 12, 3):
+                previous_book = read_signal(args.previous_book_signal)
+                if (not args.since or previous_book["run_date"] != args.since.isoformat()
+                        or previous_book["version"] != cfg["name"] or previous_book["pair"] != args.pair):
+                    parser.error("--previous-book-signal must match the last completed book run")
+                if (previous_book["action"] in EXITS and not previous_book["block_reason"]
+                        and not any(int(previous_book[f"target_qty_{leg}"]) for leg in ("a", "b"))):
+                    expected = {previous_book[f"contract_{leg}"]: int(previous_book[f"current_qty_{leg}"])
+                                for leg in ("a", "b") if int(previous_book[f"current_qty_{leg}"])}
+                    previous_book["bar_date"] = date.fromisoformat(previous_book["bar_date"])
+                    carried.append(DayResult(previous_book, [], expected, None, []))
+            recover_missed_exit(replay, result, carried + missed, actual)
         if pending and not (diagnostic and amendment):
             replay.suppress(result, actual, "pending_orders", preserve_target=True)
         diagnostic_open = args.diagnostic_positions and read_positions(args.diagnostic_positions, args.as_of)

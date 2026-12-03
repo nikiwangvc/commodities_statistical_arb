@@ -18,6 +18,8 @@ HOURS_ZONES = {
 }
 TERMINAL = {"Filled", "Cancelled", "ApiCancelled"}
 BOOKS = ("main", "diag_d1")
+QUOTE_FALLBACK_START = "2026-12-03"
+QUOTE_RETRY_SECONDS = 60
 
 
 def now_et():
@@ -286,6 +288,66 @@ class Ledger:
             batch["done"] = True
         self.save()
 
+    def price_orders(self, batch, prepared, contracts):
+        session, trader = self.session, self.trader
+        amendment = self.day >= QUOTE_FALLBACK_START
+        _, _, end = placement_window(session, contracts, now_et)
+        cutoff = end - timedelta(minutes=5)
+        prices = [None] * len(prepared)
+        while True:
+            started = now_et()
+            if amendment and started >= cutoff:
+                break
+            for index, (_, ticket, contract, tick, _, stage) in enumerate(prepared):
+                remaining = (cutoff - now_et()).total_seconds()
+                try:
+                    if amendment and remaining <= 0:
+                        raise TimeoutError("Two-sided quote retry cutoff reached")
+                    bid, ask, _ = session.quote(contract, live=True, seconds=remaining if amendment else None)
+                    if not bid or not ask or bid > ask:
+                        raise TimeoutError("No usable two-sided quote")
+                except TimeoutError:
+                    if not amendment:
+                        raise
+                    continue
+                if stage == 3 and not batch["entry"]:
+                    buy = ticket["side"] == "BUY"
+                    limit = ((ask if buy else bid) / tick).quantize(
+                        Decimal(1), rounding=ROUND_CEILING if buy else ROUND_FLOOR) * tick
+                else:
+                    limit = trader.tick_round((bid + ask) / 2, tick)
+                if limit <= 0:
+                    raise ValueError("Auto limit must be positive")
+                prices[index] = (limit, monotonic(), None)
+            if amendment:
+                prices = [item if item and monotonic() - item[1] <= QUOTE_RETRY_SECONDS
+                          else None for item in prices]
+            if all(prices):
+                return prices
+            retry = min(started + timedelta(seconds=QUOTE_RETRY_SECONDS), cutoff)
+            delay = (retry - now_et()).total_seconds()
+            if now_et() >= cutoff:
+                break
+            session.log("quote_retry", retry_at=retry.isoformat())
+            if delay > 0:
+                session.auto_guard()
+                session.ib.sleep(delay)
+        for index, (_, ticket, contract, tick, ref, _) in enumerate(prepared):
+            if (prices[index] is not None
+                    and monotonic() - prices[index][1] <= QUOTE_RETRY_SECONDS):
+                continue
+            last, stamp = session.delayed_last(contract)
+            reference = trader.price(ticket["ref_price"])
+            if last is not None:
+                value, source = last, "delayed last trade"
+            elif reference is not None:
+                value, source = reference / (ticket["strategy_tick"] / tick), "ticket reference close"
+            else:
+                raise ValueError(f"{ref}: no usable quote or fallback price for spread")
+            limit = trader.tick_round(value, tick)
+            prices[index] = (limit, monotonic(), (source, stamp or ticket["signal_bar_date"]))
+        return prices
+
     def execute(self, batch, *, wait=False):
         session, trader = self.session, self.trader
         existing = [row for leg in batch["legs"] for row in leg["orders"]]
@@ -339,33 +401,24 @@ class Ledger:
         _, broker_refs = self.refresh()
         if next_orders(batch) != checks:
             raise ValueError("Fills changed while awaiting the regular-session window")
-        prices = []
-        for _, ticket, contract, tick, ref, stage in prepared:
+        for _, _, _, _, ref, _ in prepared:
             if ref in broker_refs or ref in session.intents():
                 raise ValueError(f"{ref}: duplicate broker or submission intent")
-            bid, ask, _ = session.quote(contract, live=True)
-            if not bid or not ask or bid > ask:
-                raise ValueError("No usable two-sided quote")
-            cross = stage == 3 and not batch["entry"]
-            if cross:
-                buy = ticket["side"] == "BUY"
-                limit = ((ask if buy else bid) / tick).quantize(
-                    Decimal(1), rounding=ROUND_CEILING if buy else ROUND_FLOOR) * tick
-            else:
-                limit = trader.tick_round((bid + ask) / 2, tick)
-            if limit <= 0:
-                raise ValueError("Auto limit must be positive")
-            prices.append((limit, monotonic()))
+        prices = self.price_orders(batch, prepared, window_contracts)
+        _, latest_refs = self.refresh()
+        if next_orders(batch) != checks or any(item[3] in latest_refs for item in prepared):
+            raise ValueError("Broker state changed during spread pricing")
+        wait_window(session, window_contracts)
+        freshness = 3 * session.auto_config["quote_timeout_seconds"]
+        if self.day >= QUOTE_FALLBACK_START:
+            freshness += QUOTE_RETRY_SECONDS
+        if any(not fallback and monotonic() - quoted_at > freshness
+               for _, quoted_at, fallback in prices):
+            raise TimeoutError("Spread quote expired during broker-state verification")
         if batch not in self.batches:
             self.batches.append(batch)
-        for (leg, ticket, contract, _, ref, stage), (limit, quoted_at) in zip(prepared, prices):
+        for (leg, ticket, contract, _, ref, stage), (limit, _, fallback) in zip(prepared, prices):
             wait_window(session, window_contracts)
-            _, latest_refs = self.refresh()
-            if ref in latest_refs:
-                raise ValueError(f"{ref}: duplicate broker orderRef")
-            wait_window(session, window_contracts)
-            if monotonic() - quoted_at > 3 * session.auto_config["quote_timeout_seconds"]:
-                raise TimeoutError(f"{ref}: quote expired during broker-state verification")
             row = dict(ref=ref, stage=stage, date=self.day, qty=ticket["qty"],
                        side=ticket["side"], filled=0, terminal=False)
             issued = session.path.parent / "auto_order_tickets.csv"
@@ -380,9 +433,11 @@ class Ledger:
             leg["orders"].append(row)
             self.save()
             session.auto_guard()
+            if fallback:
+                session.log("quote fallback", ref=ref, source=fallback[0], quote_date=fallback[1], limit=limit)
             session.log("auto_order", book=batch["book"], stage=stage, ref=ref, limit=limit)
             session.submit(ticket, contract, ticket["qty"], limit, ref)
-            self.refresh()
+        self.refresh()
 
 
 def recovery_window(session, trader, runs):

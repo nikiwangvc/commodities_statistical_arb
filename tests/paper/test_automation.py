@@ -121,6 +121,20 @@ def test_seeded_d1_snapshots_and_run_daily(amendment_evidence, scenario):
             break
     assert {(row["local_symbol"], row["side"], row["qty"], row["reason"]) for row in tickets} == {
         ("CBF7", "SELL", "1", "time_exit"), ("CSCF7", "BUY", "2", "time_exit")}
+    previous = book / "signal_log.csv"
+    carried_run = runs / (date.fromisoformat(day) + timedelta(days=1)).isoformat()
+    carried_run.mkdir()
+    paper_auto_report.snapshots(carried_run, batches)
+    carried_book = carried_run / "diag_d1"
+    daily_signal.main(["--dated-bars", str(archive), "--new-bars", str(new_bars),
+                       "--config", "src/config/paper/diag_d1.json", "--pair", "CBCSC",
+                       "--as-of", carried_run.name, "--since", day,
+                       "--previous-book-signal", str(previous),
+                       "--positions", str(carried_book / "positions_input.csv"), "--out-dir", str(carried_book)])
+    regenerated = paper_auto_report.rows(carried_book / "order_ticket.csv")
+    assert [(row["local_symbol"], row["qty"], row["reason"], row["signal_bar_date"]) for row in regenerated] == [
+        (row["local_symbol"], row["qty"], row["reason"], row["signal_bar_date"]) for row in tickets]
+    assert len(regenerated) == 2 and all(row["run_date"] == carried_run.name for row in regenerated)
 
 
 class Broker(FakeIB):
@@ -298,6 +312,51 @@ def test_quote_timeout_falls_back_then_refuses_placement(scenario, market_types)
     assert not scenario.broker.submitted
     if market_types:
         assert any(row["event"] == "quote_type" and row["data_type"] == 3 for row in scenario.audit())
+
+
+@pytest.mark.parametrize("fallback", ["last", "reference", "unpriceable"])
+def test_amendment3_prices_the_whole_spread_before_submitting(scenario, fallback):
+    scenario.now = scenario.now.replace(day=3, minute=17)
+    broker = scenario.broker
+    started = scenario.now
+    sleeps = []
+    requests = []
+
+    def sleep(seconds):
+        sleeps.append(seconds)
+        scenario.now += timedelta(seconds=seconds)
+
+    def quote(contract, seconds, data_type, *, last_trade_day=None):
+        requests.append((scenario.now, contract.localSymbol, data_type, last_trade_day))
+        if last_trade_day and fallback == "last":
+            last = 135.05 if contract.localSymbol == "CBF7" else 1.562
+            return NS(marketDataType=3, last=last, delayedLastTimestamp=scenario.now - timedelta(minutes=15))
+        if last_trade_day and fallback == "reference":
+            return NS(marketDataType=3, last=500, delayedLastTimestamp=scenario.now - timedelta(days=1))
+        raise TimeoutError("No two-sided quote")
+
+    broker.sleep, broker.fresh_quote = sleep, quote
+    path = scenario.tickets()
+    if fallback == "unpriceable":
+        tickets = trader.read_csv(path, trader.TICKETS)
+        tickets[1]["ref_price"] = "0.00001"  # Valid positive input, below half a tick.
+        scenario.write_book(path.parent, tickets)
+    code = scenario.command("place", "--tickets", str(path))
+    assert sleeps == [60, 60, 60]
+    assert {request[0] for request in requests if request[3] is None} == {
+        started + timedelta(minutes=i) for i in range(3)}
+    if fallback == "unpriceable":
+        assert code == 2
+        assert not broker.submitted
+        return
+    assert code == 0
+    assert [order.order.lmtPrice for order in broker.submitted] == (
+        [135.05, 1.562] if fallback == "last" else [135.0, 1.558])
+    audit = [row for row in scenario.audit() if row["event"] == "quote fallback"]
+    assert [row["source"] for row in audit] == [
+        "delayed last trade" if fallback == "last" else "ticket reference close"] * 2
+    assert scenario.command("place", "--tickets", str(path)) == 0
+    assert len(broker.submitted) == 2
 
 
 @pytest.mark.parametrize("delayed_type", [3, 4])
@@ -606,7 +665,8 @@ def test_closing_summary_reconciles_fake_broker(scenario):
     assert "Broker minus ledger position lots: zero" in summary
 
 
-def test_pnl_export_and_report_use_broker_marks(scenario, amendment_evidence):
+@pytest.mark.parametrize("fees_only", [False, True])
+def test_pnl_export_and_report_use_broker_marks(scenario, amendment_evidence, fees_only):
     scenario.runs = amendment_evidence
     ledger = paper_auto_report.seed_ledger(scenario.runs)
     broker = scenario.broker
@@ -615,13 +675,14 @@ def test_pnl_export_and_report_use_broker_marks(scenario, amendment_evidence):
     contracts[0].conId, contracts[1].conId = 501, 502
     broker.positions = [NS(contract=contract, position=qty, avgCost=0)
                         for contract, qty in zip(contracts, (1, -2))]
-    broker.reqPnL = lambda *_: NS(dailyPnL=-15, unrealizedPnL=-268.6, realizedPnL=0)
+    account, cb, csc = (-228.88, -22.96, -205.92) if fees_only else (-268.6, -20, -248.6)
+    broker.reqPnL = lambda *_: NS(dailyPnL=-15, unrealizedPnL=account, realizedPnL=0)
     summary = broker.accountSummary()
     summary.append(NS(tag="UnrealizedPnL", currency="USD", value="-270", account=broker.accounts[0]))
     broker.accountSummary = lambda: summary
     broker.reqPnLSingle = lambda _acct, _model, conid: {
-        501: NS(dailyPnL=-10, unrealizedPnL=-20, realizedPnL=0, position=1, value=27175),
-        502: NS(dailyPnL=-5, unrealizedPnL=-248.6, realizedPnL=0, position=-2, value=-63500),
+        501: NS(dailyPnL=-10, unrealizedPnL=cb, realizedPnL=0, position=1, value=27175),
+        502: NS(dailyPnL=-5, unrealizedPnL=csc, realizedPnL=0, position=-2, value=-63500),
     }[conid]
     closed = []
     broker.cancelPnL = lambda *_: closed.append("account")
@@ -629,7 +690,7 @@ def test_pnl_export_and_report_use_broker_marks(scenario, amendment_evidence):
     assert scenario.command("export", "--closing") == 0
     assert closed == ["account", 501, 502]
     pnl = paper_auto_report.rows(scenario.run / "ibkr/ib_api_pnl.csv")
-    assert [row["unrealizedPnL"] for row in pnl] == ["-268.6", "-20", "-248.6"]
+    assert [row["unrealizedPnL"] for row in pnl] == [str(account), str(cb), str(csc)]
     assert all(row["Timestamp"].endswith("+00:00") for row in pnl)
     tags = paper_auto_report.rows(scenario.run / "ibkr/account_summary.csv")
     assert [row["Value"] for row in tags] == [broker.equity, "-270", "unavailable"]
@@ -638,9 +699,11 @@ def test_pnl_export_and_report_use_broker_marks(scenario, amendment_evidence):
     assert not paper_auto_report.report(scenario.run, json.loads(ledger.read_text()))
     summary = (scenario.run / "daily_summary.md").read_text(encoding="utf-8")
     for item in ("daily -15", "average open fill cost 135.975", "average open fill cost 1.5825",
-                 "mark 135.875", "commissions 8.88 USD", "unrealized -220.00 USD",
-                 "reconciliation item for account", "Starting NAV of 1,000,000 is assumed"):
+                 "mark 135.875", "commissions 8.88 USD", "unrealized -228.88 USD",
+                 "Starting NAV of 1,000,000 is assumed"):
         assert item in summary
+    assert ("reconciliation item for account" in summary) == (not fees_only)
+    assert "net P&L -228.88 USD" in summary
 
 
 def test_pnl_timeout_retains_only_observed_values(monkeypatch):

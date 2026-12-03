@@ -243,12 +243,13 @@ class Session:
             self.contracts[symbol] = rows[0]
         return self.contracts[symbol]
 
-    def quote(self, contract, *, live=False):
+    def quote(self, contract, *, live=False, seconds=None):
         config = self.auto_config if getattr(self.args, "auto", False) else automation.settings()[0]
         for data_type in (1, 3):
             try:
                 if hasattr(self.ib, "fresh_quote"):
-                    row = self.request("fresh_quote", contract, config["quote_timeout_seconds"],
+                    timeout = config["quote_timeout_seconds"]
+                    row = self.request("fresh_quote", contract, timeout if seconds is None else min(timeout, seconds / 2),
                                        data_type, request=dict(symbol=contract.localSymbol, data_type=data_type))
                 else:
                     self.request("reqMarketDataType", data_type, request=data_type)
@@ -279,6 +280,23 @@ class Session:
                 raise ValueError(f"{contract.localSymbol}: delayed-only quote, refused placement")
             return bid, ask, last
         raise TimeoutError(f"{contract.localSymbol}: neither live nor delayed quote arrived")
+
+    def delayed_last(self, contract):
+        today = automation.now_et().date()
+        if not self.auto_config["allow_delayed_quotes"]:
+            return None, None
+        try:
+            ticker = self.request("fresh_quote", contract, self.auto_config["quote_timeout_seconds"],
+                                  3, last_trade_day=today, request=contract.localSymbol)
+        except Exception as error:
+            if isinstance(error, TimeoutError) or getattr(error, "code", None) == 354:
+                return None, None
+            raise
+        timestamp = getattr(ticker, "delayedLastTimestamp", None)
+        if (ticker.marketDataType in {3, 4} and timestamp and timestamp.tzinfo
+                and timestamp.astimezone(automation.ET).date() == today):
+            return price(ticker.last), timestamp
+        return None, None
 
     def intents(self):
         return {row["ref"] for line in self.path.read_text(encoding="utf-8").splitlines()

@@ -212,11 +212,15 @@ def report(run, batches, phase_error=None):
     entries = [json.loads(line) for line in audit.read_text(encoding="utf-8").splitlines()] if audit.exists() else []
     delayed_quotes = [entry for entry in entries if entry["event"] == "quote_type"
                       and entry.get("outcome") == "delayed quote used"]
-    if delayed_quotes:
+    fallbacks = [entry for entry in entries if entry["event"] == "quote fallback"]
+    if delayed_quotes or fallbacks:
         lines.extend(["", "## Market data", ""])
         for entry in delayed_quotes:
             lines.append(f"- {entry['symbol']} · delayed quote used · IBKR type {entry['data_type']} · "
                          f"{entry['quote_timestamp']} ({entry['timestamp_source']})")
+        for entry in fallbacks:
+            lines.append(f"- {entry['ref']} · quote fallback · {entry['source']} "
+                         f"· {entry['quote_date']} · limit {entry['limit']}")
     lines.extend(["", "## Refusals and errors", ""])
     for entry in entries:
         if entry["event"] in events:
