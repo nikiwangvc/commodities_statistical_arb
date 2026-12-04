@@ -19,6 +19,6 @@
     "2026-11-27"
   ],
   "allow_delayed_quotes": true,
-  "quote_timeout_seconds": 6,
+  "quote_timeout_seconds": 20,
   "session_wait_seconds": 7200
 }
