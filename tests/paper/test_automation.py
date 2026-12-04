@@ -537,16 +537,19 @@ def test_scheduled_placement_wait_is_bounded(scenario, monkeypatch):
     assert "placement window" in scenario.audit()[-1]["message"]
 
 
-@pytest.mark.parametrize(("requested", "reported", "tick_types", "error", "arrives"), [
-    (1, 1, (1, 2), None, True),
-    (1, 1, (66, 67), None, False),
-    (3, 3, (66, 67), None, True),
-    (3, 4, (66, 67), None, True),
-    (1, 1, (), 354, False),
-    (1, 1, (), 10197, False),
+@pytest.mark.parametrize(("requested", "reported", "tick_types", "error", "arrives", "snapshot"), [
+    (1, 1, (1, 2), None, True, False),
+    (1, 1, (66, 67), None, False, False),
+    (3, 3, (66, 67), None, True, False),
+    (3, 4, (66, 67), None, True, False),
+    (1, 1, (), 354, False, False),
+    (1, 1, (), 10197, False, False),
+    (3, 3, (), None, True, True),
+    (3, 4, (), None, True, True),
+    (3, 3, (), 10197, False, True),
 ])
 def test_stream_matches_tick_types_and_handles_subscription_errors(
-    monkeypatch, requested, reported, tick_types, error, arrives
+    monkeypatch, requested, reported, tick_types, error, arrives, snapshot
 ):
     class Event:
         def __iadd__(self, callback):
@@ -573,7 +576,8 @@ def test_stream_matches_tick_types_and_handles_subscription_errors(
         def reqMarketDataType(self, data_type):
             assert data_type == requested
 
-        def reqMktData(self, contract):
+        def reqMktData(self, contract, **options):
+            assert options.get("snapshot", False) == snapshot
             assert hash(contract) not in self.wrapper.tickers
             self.wrapper.ticker2ReqId["mktData"][self._ticker] = 1
             return self._ticker
@@ -593,14 +597,16 @@ def test_stream_matches_tick_types_and_handles_subscription_errors(
     ib = ib_paper_client.make_client()
     contract = "CSCF7"
     ib.wrapper.tickers[hash(contract)] = "previous ticker"
+    get_quote = (lambda: ib.delayed_snapshot(contract, 1)) if snapshot else (
+        lambda: ib.fresh_quote(contract, 1, requested))
     if arrives:
-        assert ib.fresh_quote(contract, 1, requested).bid == 1
+        assert get_quote().bid == 1
     elif error == 10197:
         with pytest.raises(ib_paper_client.CompetingMarketDataSession, match="log out of mobile/web"):
-            ib.fresh_quote(contract, 1, requested)
+            get_quote()
     else:
         with pytest.raises(TimeoutError, match="354" if error else "timeout"):
-            ib.fresh_quote(contract, 1, requested)
+            get_quote()
     assert ib.cancelled == [contract]
 
 
@@ -609,6 +615,31 @@ def test_export_avoids_market_data_request(scenario):
     scenario.broker.data_requests.clear()
     assert scenario.command("export") == 0
     assert not scenario.broker.data_requests
+
+
+def test_scheduled_placement_accepts_delayed_snapshot(scenario):
+    scenario.now = scenario.now.replace(day=4)
+    broker = scenario.broker
+    original = broker.fresh_quote
+
+    def quote(contract, seconds, data_type):
+        if contract.localSymbol == "CSCF7":
+            raise TimeoutError("No two-sided CSC stream")
+        return original(contract, seconds, data_type)
+
+    def snapshot(contract, seconds):
+        assert contract.localSymbol == "CSCF7"
+        return NS(bid=1.558, ask=1.563, last=1.561, marketDataType=3)
+
+    broker.fresh_quote = quote
+    broker.delayed_snapshot = snapshot
+    scenario.tickets()
+    diag = scenario.run / "diag_d1"
+    diag.mkdir()
+    trader.mapping.write_csv(diag / "order_ticket.csv", trader.TICKETS, [])
+    assert scenario.command("place", "--scheduled") == 0
+    assert [trade.contract.localSymbol for trade in broker.submitted] == ["CBF7", "CSCF7"]
+    assert any(row.get("quote_source") == "snapshot" for row in scenario.audit())
 
 
 def test_duplicate_order_ref_and_fill(scenario):

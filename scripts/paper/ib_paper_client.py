@@ -58,10 +58,13 @@ def make_client():
                 self.client.cancelAccountSummary(request_id)
             return values if any(row.tag == "NetLiquidation" for row in values) else super().accountSummary()
 
-        def fresh_quote(self, contract, seconds, data_type, *, last_trade_day=None):
+        def delayed_snapshot(self, contract, seconds):
+            return self.fresh_quote(contract, seconds, 3, snapshot=True)
+
+        def fresh_quote(self, contract, seconds, data_type, *, last_trade_day=None, snapshot=False):
             self.reqMarketDataType(data_type)
             self.wrapper.tickers.pop(hash(contract), None)
-            ticker = self.reqMktData(contract)
+            ticker = self.reqMktData(contract, snapshot=True) if snapshot else self.reqMktData(contract)
             sides = {}
             unavailable = None
             request_id = self.wrapper.ticker2ReqId["mktData"][ticker]
@@ -97,12 +100,16 @@ def make_client():
                                 and stamp.astimezone(ZoneInfo("America/New_York")).date() == last_trade_day):
                             return ticker
                         continue
-                    if (ticker.marketDataType in accepted_types and sides == expected
+                    # A snapshot owns a fresh ticker and may return a static
+                    # book without delivering separate bid/ask update events.
+                    if (ticker.marketDataType in accepted_types and (snapshot or sides == expected)
                             and 0 < ticker.bid <= ticker.ask < 1e20):
                         return ticker
-                raise TimeoutError("No same-day delayed last trade within the market-data timeout"
-                                   if last_trade_day is not None else
-                                   "No two-sided quote within the market-data timeout")
+                if last_trade_day is not None:
+                    raise TimeoutError("No same-day delayed last trade within the market-data timeout")
+                kind = "delayed snapshot" if snapshot else "quote"
+                raise TimeoutError(f"No two-sided {kind} within the market-data timeout "
+                                   f"(IBKR data type {ticker.marketDataType}, side ticks {sides})")
             finally:
                 self.errorEvent -= record_error
                 ticker.updateEvent -= record_ticks

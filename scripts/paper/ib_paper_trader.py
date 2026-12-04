@@ -247,11 +247,18 @@ class Session:
 
     def quote(self, contract, *, live=False, seconds=None):
         config = self.auto_config if getattr(self.args, "auto", False) else automation.settings()[0]
-        for data_type in (1, 3):
+        modes = [(1, "stream"), (3, "stream")]
+        if hasattr(self.ib, "delayed_snapshot"):
+            modes.append((3, "snapshot"))
+        timeout = config["quote_timeout_seconds"]
+        if seconds is not None:
+            timeout = min(timeout, seconds / len(modes))
+        for data_type, source in modes:
             try:
-                if hasattr(self.ib, "fresh_quote"):
-                    timeout = config["quote_timeout_seconds"]
-                    row = self.request("fresh_quote", contract, timeout if seconds is None else min(timeout, seconds / 2),
+                if source == "snapshot":
+                    row = self.request("delayed_snapshot", contract, timeout, request=contract.localSymbol)
+                elif hasattr(self.ib, "fresh_quote"):
+                    row = self.request("fresh_quote", contract, timeout,
                                        data_type, request=dict(symbol=contract.localSymbol, data_type=data_type))
                 else:
                     self.request("reqMarketDataType", data_type, request=data_type)
@@ -272,7 +279,7 @@ class Session:
                 continue
             stamp = getattr(row, "time", None)
             accepted = not (live and delayed and not config["allow_delayed_quotes"])
-            self.log("quote_type", symbol=contract.localSymbol, data_type=actual_type,
+            self.log("quote_type", symbol=contract.localSymbol, data_type=actual_type, quote_source=source,
                      quote_timestamp=stamp or datetime.now(timezone.utc).isoformat(),
                      timestamp_source="IBKR API receipt" if stamp else "local receipt",
                      outcome="delayed quote used" if delayed and accepted else
@@ -699,9 +706,8 @@ def execute(session, ticket_path, tickets, confirm):
             return
         check_positions(session, ticket_path, tickets, positions, fills, working)
         confirm("Type yes to submit the displayed eligible paper orders: ")
-        for ticket, quote, duplicate in qualified:
-            if duplicate:
-                continue
+        confirmed = [(ticket, session.qualify(ticket)) for ticket, _, duplicate in qualified if not duplicate]
+        for ticket, quote in confirmed:
             ref = ticket["ticket_id"]
             current_orders = session.open_orders()
             current_fills = session.executions()
@@ -711,7 +717,7 @@ def execute(session, ticket_path, tickets, confirm):
                 session.log("duplicate", ref=ref)
                 continue
             check_positions(session, ticket_path, tickets, session.positions(), current_fills, current_orders)
-            contract, _, limit, *_ = session.qualify(ticket)
+            contract, _, limit, *_ = quote
             session.submit(ticket, contract, ticket["qty"], limit, ref)
         return
 

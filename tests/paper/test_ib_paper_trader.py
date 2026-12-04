@@ -299,6 +299,53 @@ class TraderTests(unittest.TestCase):
         self.assertEqual(self.ib.submitted, [])
         self.assertEqual(trader.tick_round(Decimal("1.5585"), Decimal("0.001")), Decimal("1.559"))
 
+    def test_manual_place_uses_snapshot_after_preview_stream_succeeds(self):
+        self.write_tickets(dict(self.ticket, ticket_id="DIAG-20261125-CBCSC-B-CSCF7", leg="b",
+                                local_symbol="CSCF7", multiplier=20000, side="SELL", qty=2, ref_price=1.561))
+        usable_stream = True
+        csc = NS(bid=1.558, ask=1.563, last=1.561, marketDataType=3)
+
+        def quote(contract, seconds, data_type):
+            if data_type == 1 or (contract.localSymbol == "CSCF7" and not usable_stream):
+                raise TimeoutError("No new two-sided ticks")
+            return csc if contract.localSymbol == "CSCF7" else NS(
+                bid=132.725, ask=136.15, last=135.0, marketDataType=3)
+
+        self.ib.fresh_quote = quote
+        self.assertIn("1.558 / 1.563 / 1.561", self.invoke("preview"))
+        usable_stream = False
+        self.assertIn("neither live nor delayed quote arrived", self.invoke("place", "--yes", code=2))
+        self.assertEqual(self.ib.submitted, [])
+
+        snapshots = []
+
+        def delayed_snapshot(contract, seconds):
+            snapshots.append(contract.localSymbol)
+            return csc
+
+        self.ib.delayed_snapshot = delayed_snapshot
+        self.invoke("place", "--yes")
+        self.assertEqual(snapshots, ["CSCF7", "CSCF7"])
+        self.assertEqual([trade.contract.localSymbol for trade in self.ib.submitted], ["CBF7", "CSCF7"])
+
+    def test_manual_confirmation_prices_all_legs_before_first_submission(self):
+        self.write_tickets(dict(self.ticket, ticket_id="DIAG-20261125-CBCSC-B-CSCF7", leg="b",
+                                local_symbol="CSCF7", multiplier=20000, side="SELL", qty=2, ref_price=1.561))
+        csc_requests = []
+
+        def quote(contract, seconds, data_type):
+            if contract.localSymbol == "CBF7":
+                return NS(bid=132.725, ask=136.15, last=135.0, marketDataType=1)
+            csc_requests.append(data_type)
+            if len(csc_requests) == 1:
+                return NS(bid=1.558, ask=1.563, last=1.561, marketDataType=1)
+            raise TimeoutError("Feed unavailable after confirmation")
+
+        self.ib.fresh_quote = quote
+        self.invoke("place", "--yes", code=2)
+        self.assertEqual(csc_requests, [1, 1, 3])
+        self.assertEqual(self.ib.submitted, [])
+
     def test_multiplier_and_displayed_tick(self):
         self.ib.quote = NS(bid=134.975, ask=135.05, last=135)
         self.ib.tick = 0.00025

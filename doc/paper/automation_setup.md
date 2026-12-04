@@ -38,7 +38,9 @@ exits that remain valid for the held contracts can still produce tickets.
 
 The paper account has no real-time CME dairy subscription. The trader tries
 live data first and falls back to delayed bid and ask, which can be up to
-15 minutes stale. The midpoint uses the received bid and ask. The audit
+15 minutes stale. If the delayed stream times out, the trader requests a
+delayed snapshot and can use its bid and ask without waiting for another
+market update. The midpoint uses the received bid and ask. The audit
 and daily summary record “delayed quote used”, the IBKR data type and
 the receipt timestamp. After subscribing, verify live quotes in TWS and set
 `allow_delayed_quotes` to `false` in `src/config/paper/automation.json` to
