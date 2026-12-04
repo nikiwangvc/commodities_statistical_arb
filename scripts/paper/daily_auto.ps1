@@ -86,9 +86,10 @@ function Invoke-Bounded {
         }
         Write-PhaseLog "Step exit code $($proc.ExitCode)"
         $stdout = @(Get-Content -LiteralPath $out)
+        $stderr = @(Get-Content -LiteralPath $err)
         foreach ($line in $stdout) { Write-PhaseLog $line }
-        foreach ($line in (Get-Content -LiteralPath $err)) { Write-PhaseLog $line }
-        [pscustomobject]@{ Code = $proc.ExitCode; Output = $stdout }
+        foreach ($line in $stderr) { Write-PhaseLog $line }
+        [pscustomobject]@{ Code = $proc.ExitCode; Output = $stdout; ErrorOutput = $stderr }
     } catch {
         if (!$proc) { Write-PhaseLog 'Step exit code 1 (process did not start)' }
         throw
@@ -106,7 +107,12 @@ function Invoke-Python {
 }
 
 function Require-Success($Result, [string]$Step) {
-    if ($Result.Code -ne 0) { throw "$Step failed with exit code $($Result.Code)" }
+    if ($Result.Code -ne 0) {
+        $reason = $Result.ErrorOutput | Where-Object { $_ -like '*another IBKR session is using market data*' } |
+            Select-Object -First 1
+        if ($reason) { throw $reason }
+        throw "$Step failed with exit code $($Result.Code)"
+    }
 }
 
 function Invoke-Premarket {
@@ -195,7 +201,7 @@ try {
                 Move-Item -LiteralPath (Join-Path $run 'ibkr') -Destination $preclose
             }
             $placement = Invoke-Python ib_paper_trader (@('place', '--scheduled') + $broker) ([int]$config.session_wait_seconds + 300)
-            Require-Success $placement 'Amendment 2 placement'
+            Require-Success $placement 'Spread placement'
         }
         'postclose' {
             Require-Success (Invoke-Python ib_paper_trader (@('export', '--closing') + $broker)) 'Closing export'
@@ -214,7 +220,7 @@ try {
             Write-PhaseLog "Summary generation failed. $_"
         }
     }
-    Send-PhaseNotification "$day $Phase stopped. See $log"
+    Send-PhaseNotification "$day $Phase stopped. $fault. See $log"
 } finally {
     if ($phaseLock) { $phaseLock.Dispose() }
     $exitCode = if ($fault) { 1 } else { 0 }

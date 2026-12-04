@@ -318,6 +318,7 @@ def test_quote_timeout_falls_back_then_refuses_placement(scenario, market_types)
 def test_amendment3_prices_the_whole_spread_before_submitting(scenario, fallback):
     scenario.now = scenario.now.replace(day=3, minute=17)
     broker = scenario.broker
+    broker.tick = 0.00025
     started = scenario.now
     sleeps = []
     requests = []
@@ -329,7 +330,7 @@ def test_amendment3_prices_the_whole_spread_before_submitting(scenario, fallback
     def quote(contract, seconds, data_type, *, last_trade_day=None):
         requests.append((scenario.now, contract.localSymbol, data_type, last_trade_day))
         if last_trade_day and fallback == "last":
-            last = 135.05 if contract.localSymbol == "CBF7" else 1.562
+            last = 135.061 if contract.localSymbol == "CBF7" else 1.5618
             return NS(marketDataType=3, last=last, delayedLastTimestamp=scenario.now - timedelta(minutes=15))
         if last_trade_day and fallback == "reference":
             return NS(marketDataType=3, last=500, delayedLastTimestamp=scenario.now - timedelta(days=1))
@@ -337,9 +338,13 @@ def test_amendment3_prices_the_whole_spread_before_submitting(scenario, fallback
 
     broker.sleep, broker.fresh_quote = sleep, quote
     path = scenario.tickets()
+    tickets = trader.read_csv(path, trader.TICKETS)
+    tickets[0]["ref_price"] = "135.013"
     if fallback == "unpriceable":
-        tickets = trader.read_csv(path, trader.TICKETS)
+        tickets[0]["side"], tickets[1]["side"] = "SELL", "BUY"
         tickets[1]["ref_price"] = "0.00001"  # Valid positive input, below half a tick.
+        scenario.write_book(path.parent, tickets, target=(-1, 2))
+    else:
         scenario.write_book(path.parent, tickets)
     code = scenario.command("place", "--tickets", str(path))
     assert sleeps == [60, 60, 60]
@@ -357,6 +362,112 @@ def test_amendment3_prices_the_whole_spread_before_submitting(scenario, fallback
         "delayed last trade" if fallback == "last" else "ticket reference close"] * 2
     assert scenario.command("place", "--tickets", str(path)) == 0
     assert len(broker.submitted) == 2
+
+
+def test_displayed_cb_tick_and_csc_reference_are_both_priced(scenario):
+    scenario.now = scenario.now.replace(day=4, minute=19)
+    broker = scenario.broker
+    broker.tick = 0.00025
+    broker.sleep = lambda seconds: setattr(scenario, "now", scenario.now + timedelta(seconds=seconds))
+
+    def quote(contract, seconds, data_type, *, last_trade_day=None):
+        if contract.localSymbol == "CBF7" and last_trade_day is None:
+            return NS(bid=132.75, ask=136.225, last=135, marketDataType=data_type)
+        raise TimeoutError("No same-day last or two-sided quote")
+
+    broker.fresh_quote = quote
+    path = scenario.tickets()
+    tickets = trader.read_csv(path, trader.TICKETS)
+    tickets[0]["side"], tickets[1]["side"] = "SELL", "BUY"
+    tickets[1]["ref_price"] = "1.5904"
+    scenario.write_book(path.parent, tickets, target=(-1, 2))
+    assert scenario.command("place", "--tickets", str(path)) == 0
+    assert [(trade.order.action, trade.order.lmtPrice) for trade in broker.submitted] == [
+        ("SELL", 134.5), ("BUY", 1.59)]
+
+
+def test_competing_market_data_session_refuses_spread(scenario):
+    scenario.now = scenario.now.replace(day=4)
+    broker = scenario.broker
+    fresh_quote = broker.fresh_quote
+
+    class BrokerError(Exception):
+        code = 10197
+
+    def quote(contract, *args):
+        if contract.localSymbol == "CSCF7":
+            raise BrokerError("No market data during competing live session")
+        return fresh_quote(contract, *args)
+
+    broker.fresh_quote = quote
+    path = scenario.tickets()
+    assert scenario.command("place", "--tickets", str(path)) == 2
+    assert not broker.submitted
+    assert scenario.command("export") == 0
+    (path.parent / "signal_log.csv").unlink()
+    paper_auto_report.report(scenario.run, [])
+    summary = (scenario.run / "daily_summary.md").read_text(encoding="utf-8")
+    assert "another IBKR session is using market data: log out of mobile/web during 15:55-17:00 ET" in summary
+
+
+@pytest.mark.parametrize("legacy", [True, False])
+def test_immediate_pricing_rejection_excluded_from_first_placement(scenario, legacy):
+    broker = scenario.broker
+    entry = scenario.tickets(book="diag_d1")
+    assert scenario.command("place", "--tickets", str(entry)) == 0
+    broker.expire({"CBF7": 1, "CSCF7": 2})
+    assert scenario.command("export") == 0
+    scenario.now = scenario.now.replace(day=3)
+
+    def exit_tickets():
+        path = scenario.tickets(book="diag_d1")
+        tickets = trader.read_csv(path, trader.TICKETS)
+        for ticket, side in zip(tickets, ("SELL", "BUY")):
+            ticket.update(side=side, reason="time_exit", signal_bar_date="2026-12-01")
+        scenario.write_book(path.parent, tickets, current=(1, -2), target=(0, 0), action="time_exit")
+        return path
+
+    path = exit_tickets()
+    normal_place = broker.placeOrder
+
+    def reject(contract, order):
+        result = normal_place(contract, order)
+        result.order.permId = 0
+        result.orderStatus.status = "Cancelled"
+        result.log.append(NS(errorCode=110, message="Error 110: minimum price variation"))
+        broker.orders.clear()
+        return result
+
+    broker.placeOrder = reject
+    assert scenario.command("place", "--tickets", str(path)) == 2
+    ledger = scenario.runs.parent / "execution_ledger.json"
+    batches = json.loads(ledger.read_text())
+    batch = batches[-1]
+    row, = batch["legs"][0]["orders"]
+    assert (row["rejected"], row["terminal"], row["filled"], batch["done"]) == (True, True, 0, True)
+    if legacy:
+        batch["done"] = False
+        row["terminal"] = False
+        for key in ("rejected", "pricing_rejected", "broker_status", "error"):
+            row.pop(key)
+        ledger.write_text(json.dumps(batches))
+    assert scenario.command("export", "--closing") == 0
+    batches = json.loads(ledger.read_text())
+    assert batches[-1]["done"] and batches[-1]["legs"][0]["orders"][0]["rejected"]
+    (path.parent / "signal_log.csv").unlink()
+    assert not paper_auto_report.report(scenario.run, batches)
+    assert "excluded from placement count" in (scenario.run / "daily_summary.md").read_text(encoding="utf-8")
+    scenario.next_day()
+    broker.submitted.clear()
+    broker.placeOrder = normal_place
+    path = exit_tickets()
+    assert scenario.command("place", "--tickets", str(path)) == 0
+    assert scenario.command("place", "--tickets", str(path)) == 0
+    assert len(broker.submitted) == 2
+    assert [(trade.order.action, trade.order.totalQuantity) for trade in broker.submitted] == [
+        ("SELL", 1), ("BUY", 2)]
+    batches = json.loads(ledger.read_text())
+    assert [leg["orders"][0]["stage"] for leg in batches[-1]["legs"]] == [1, 1]
 
 
 @pytest.mark.parametrize("delayed_type", [3, 4])
@@ -432,6 +543,7 @@ def test_scheduled_placement_wait_is_bounded(scenario, monkeypatch):
     (3, 3, (66, 67), None, True),
     (3, 4, (66, 67), None, True),
     (1, 1, (), 354, False),
+    (1, 1, (), 10197, False),
 ])
 def test_stream_matches_tick_types_and_handles_subscription_errors(
     monkeypatch, requested, reported, tick_types, error, arrives
@@ -483,6 +595,9 @@ def test_stream_matches_tick_types_and_handles_subscription_errors(
     ib.wrapper.tickers[hash(contract)] = "previous ticker"
     if arrives:
         assert ib.fresh_quote(contract, 1, requested).bid == 1
+    elif error == 10197:
+        with pytest.raises(ib_paper_client.CompetingMarketDataSession, match="log out of mobile/web"):
+            ib.fresh_quote(contract, 1, requested)
     else:
         with pytest.raises(TimeoutError, match="354" if error else "timeout"):
             ib.fresh_quote(contract, 1, requested)
@@ -522,13 +637,14 @@ def test_requote_then_flatten_only_filled_quantity(scenario):
     flatten, = scenario.broker.orders
     assert flatten.order.orderRef.endswith("-F1")
     assert (flatten.order.action, flatten.order.totalQuantity, flatten.order.lmtPrice, flatten.order.tif) == (
-        "BUY", 1, 1.558, "DAY")
+        "BUY", 1, 1.557, "DAY")
     scenario.broker.expire({"CSCF7": 1})
     assert scenario.command("export") == 0
     assert any(row.get("outcome") == "position not established" for row in scenario.audit())
 
 
 def test_exit_crosses_spread_after_requote(scenario):
+    scenario.broker.tick = 0.00025
     path = scenario.tickets()
     assert scenario.command("place", "--tickets", str(path)) == 0
     scenario.broker.expire({"CBF7": 1, "CSCF7": 2})
@@ -540,13 +656,16 @@ def test_exit_crosses_spread_after_requote(scenario):
         ticket.update(reason="exit", side=side)
     scenario.write_book(path.parent, tickets, current=(1, -2), target=(0, 0), action="exit")
     assert scenario.command("place", "--tickets", str(path)) == 0
-    scenario.broker.expire({"CBF7": 1})
+    scenario.broker.expire()
     scenario.next_day()
     assert scenario.command("requote") == 0
+    assert [trade.order.lmtPrice for trade in scenario.broker.orders] == [135.025, 1.557]
     scenario.broker.expire({"CSCF7": 1})
     scenario.next_day()
+    scenario.broker.quote = NS(bid=134.9875, ask=135.05, last=135)
     assert scenario.command("flatten") == 0
-    cross, = scenario.broker.orders
+    cb_cross, cross = scenario.broker.orders
+    assert (cb_cross.order.action, cb_cross.order.lmtPrice) == ("SELL", 134.975)
     assert (cross.order.action, cross.order.totalQuantity, cross.order.lmtPrice) == ("BUY", 1, 1.559)
     scenario.broker.expire()
     assert scenario.command("export") == 2
@@ -759,14 +878,14 @@ def test_ledger_realized_uses_fill_basis_and_preserves_missing_commission(scenar
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows PowerShell 5.1 phase runner")
-@pytest.mark.parametrize("recovery", ["none", "resume", "late", "timeout"])
+@pytest.mark.parametrize("recovery", ["none", "resume", "late", "timeout", "competing"])
 def test_phase_runner_with_fake_commands(tmp_path, recovery):
     source = Path("scripts/paper/daily_auto.ps1")
     folder = tmp_path / "scripts/paper"
     folder.mkdir(parents=True)
     fake_notifications = source.read_text().replace(
         "function Send-PhaseNotification([string]$Message) {",
-        "function Send-PhaseNotification([string]$Message) {\n    return")
+        "function Send-PhaseNotification([string]$Message) {\n    Write-PhaseLog \"Notification: $Message\"\n    return")
     (folder / source.name).write_text(fake_notifications)
     settings = tmp_path / "src/config/paper"
     settings.mkdir(parents=True)
@@ -792,7 +911,10 @@ def test_phase_runner_with_fake_commands(tmp_path, recovery):
         f"    if {recovery == 'late'!r}: raise SystemExit(2)\n"
         f"    print(int((time.time() + {3 if recovery == 'timeout' else 30}) * 1000))\n"
         "if sys.argv[1] == 'export':\n"
-        "    (Path(sys.argv[sys.argv.index('--run-dir') + 1]) / 'ibkr').mkdir(exist_ok=True)\n")
+        "    (Path(sys.argv[sys.argv.index('--run-dir') + 1]) / 'ibkr').mkdir(exist_ok=True)\n"
+        f"if {recovery == 'competing'!r} and sys.argv[1] == 'place':\n"
+        f"    print({ib_paper_client.COMPETING_SESSION!r}, file=sys.stderr)\n"
+        "    raise SystemExit(2)\n")
     (folder / "paper_auto_report.py").write_text("print('fake snapshot or report')\n")
     phases = ("premarket", "preclose", "postclose") if recovery == "none" else ("preclose", "postclose")
     for phase in phases:
@@ -801,13 +923,14 @@ def test_phase_runner_with_fake_commands(tmp_path, recovery):
              "-File", str(folder / source.name), "-Phase", phase],
             text=True, capture_output=True, timeout=30)
         reports = list((tmp_path / config["runs"]).glob(f"*/{phase}.log"))
-        expected = int(recovery in {"late", "timeout"} and phase == "preclose")
+        expected = int(recovery in {"late", "timeout", "competing"} and phase == "preclose")
         assert result.returncode == expected, (result.stderr, [path.read_text(encoding="utf-8-sig") for path in reports])
         phase_log, = reports
         assert f"Phase {phase} exit code {expected}" in phase_log.read_text(encoding="utf-8-sig")
     log_rows = paper_auto_report.rows(tmp_path / "data/paper/automation_log.csv")
     assert [(row["phase"], row["status"]) for row in log_rows] == [
-        (phase, "error" if recovery in {"late", "timeout"} and phase == "preclose" else "ok") for phase in phases]
+        (phase, "error" if recovery in {"late", "timeout", "competing"} and phase == "preclose" else "ok")
+        for phase in phases]
     run, = (tmp_path / config["runs"]).iterdir()
     if recovery in {"late", "timeout"}:
         assert not (run / "premarket.ready").exists()
@@ -821,6 +944,9 @@ def test_phase_runner_with_fake_commands(tmp_path, recovery):
         assert "Step exit code 22" in log_text
         if recovery == "resume":
             assert "Premarket recovery completed" in log_text
+        if recovery == "competing":
+            notification, = [line for line in log_text.splitlines() if "Notification:" in line]
+            assert ib_paper_client.COMPETING_SESSION in notification
 
 
 @pytest.mark.parametrize(("hour", "minute", "expected"), [(13, 49, 0), (13, 50, 2)])

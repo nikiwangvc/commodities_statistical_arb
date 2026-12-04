@@ -10,11 +10,13 @@ from pathlib import Path
 
 if __package__:
     from . import ibkr_mapping as mapping, paper_ledger_pnl
-    from .paper_auto_execution import BOOKS, atomic_json, now_et, settings
+    from .ib_paper_client import COMPETING_SESSION
+    from .paper_auto_execution import BOOKS, atomic_json, now_et, recover_rejected_orders, settings
 else:
     import ibkr_mapping as mapping
     import paper_ledger_pnl
-    from paper_auto_execution import BOOKS, atomic_json, now_et, settings
+    from ib_paper_client import COMPETING_SESSION
+    from paper_auto_execution import BOOKS, atomic_json, now_et, recover_rejected_orders, settings
 
 
 def seed_ledger(runs):
@@ -105,6 +107,7 @@ def expected_positions(batches, book=None, cutoff=None):
 
 
 def snapshots(run, batches):
+    recover_rejected_orders(batches, run.parent)
     day = run.name
     if any(order["date"] == day for _, order in ledger_orders(batches)):
         raise ValueError("Orders already exist for this run; preserve the original signal inputs")
@@ -130,6 +133,7 @@ def snapshots(run, batches):
 
 
 def report(run, batches, phase_error=None):
+    recover_rejected_orders(batches, run.parent)
     lines = [f"# Daily paper summary {run.name}", ""]
     if phase_error:
         lines.extend([f"Phase error: {phase_error}", ""])
@@ -158,6 +162,10 @@ def report(run, batches, phase_error=None):
                          f"filled {filled} · remaining {order['Remaining'] or 'unavailable'}")
     if not orders:
         lines.append("- No orders in the export.")
+    for ref, (symbol, order) in known.items():
+        if order.get("rejected") and order["date"] == run.name:
+            placement = " · excluded from placement count" if order.get("pricing_rejected") else ""
+            lines.append(f"- Order {ref} · {symbol} · rejected · filled 0{placement} · {order['error']}")
     trade_counts = Counter()
     seen = set()
     unexplained = []
@@ -208,7 +216,7 @@ def report(run, batches, phase_error=None):
         lines.append("- Unattributed executions: " + ", ".join(sorted(set(unexplained))))
         failed = True
     audit = run / "ibkr_paper.jsonl"
-    events = {"failure", "response_error", "broker_message", "position_residual", "entry_outcome"}
+    events = {"failure", "response_error", "broker_message", "market_data_refusal", "position_residual", "entry_outcome"}
     entries = [json.loads(line) for line in audit.read_text(encoding="utf-8").splitlines()] if audit.exists() else []
     delayed_quotes = [entry for entry in entries if entry["event"] == "quote_type"
                       and entry.get("outcome") == "delayed quote used"]
@@ -225,6 +233,8 @@ def report(run, batches, phase_error=None):
     for entry in entries:
         if entry["event"] in events:
             value = entry.get("message") or entry.get("outcome") or str(entry)
+            if entry.get("code") == 10197:
+                value = COMPETING_SESSION
             lines.append(f"- {entry['time']} · {entry['event']} · {value}")
     if not any(entry["event"] in events for entry in entries):
         lines.append("- No broker refusals or errors recorded.")

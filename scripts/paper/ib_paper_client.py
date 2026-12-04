@@ -4,6 +4,15 @@ import logging
 from time import monotonic
 from zoneinfo import ZoneInfo
 
+COMPETING_SESSION = "another IBKR session is using market data: log out of mobile/web during 15:55-17:00 ET"
+
+
+class CompetingMarketDataSession(ValueError):
+    code = 10197
+
+    def __init__(self):
+        super().__init__(COMPETING_SESSION)
+
 
 def make_client():
     from ib_async import Contract, IB, Order
@@ -54,13 +63,13 @@ def make_client():
             self.wrapper.tickers.pop(hash(contract), None)
             ticker = self.reqMktData(contract)
             sides = {}
-            unavailable = False
+            unavailable = None
             request_id = self.wrapper.ticker2ReqId["mktData"][ticker]
 
             def record_error(req_id, code, message, _):
                 nonlocal unavailable
-                if req_id == request_id and code == 354:
-                    unavailable = True
+                if req_id == request_id and code in {354, 10197} and unavailable != 10197:
+                    unavailable = code
 
             def record_ticks(updated):
                 for tick in updated.ticks:
@@ -77,7 +86,9 @@ def make_client():
                 deadline = monotonic() + seconds
                 while monotonic() < deadline:
                     self.sleep(min(0.2, max(0, deadline - monotonic())))
-                    if unavailable:
+                    if unavailable == 10197:
+                        raise CompetingMarketDataSession()
+                    if unavailable == 354:
                         raise TimeoutError("IBKR error 354: market data is not subscribed")
                     if last_trade_day is not None:
                         stamp = ticker.delayedLastTimestamp

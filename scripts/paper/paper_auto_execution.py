@@ -16,7 +16,7 @@ HOURS_ZONES = {
     "US/Central": "America/Chicago", "CST": "America/Chicago",
     "US/Eastern": "America/New_York", "EST": "America/New_York",
 }
-TERMINAL = {"Filled", "Cancelled", "ApiCancelled"}
+TERMINAL = {"Filled", "Cancelled", "ApiCancelled", "Error"}
 BOOKS = ("main", "diag_d1")
 QUOTE_FALLBACK_START = "2026-12-03"
 QUOTE_RETRY_SECONDS = 60
@@ -79,10 +79,49 @@ def wait_window(session, contracts, *, wait=False, clock=None):
         session.ib.sleep(min(15, (target - now).total_seconds()))
 
 
+def placement_stage(orders):
+    return max((row["stage"] for row in orders if not row.get("pricing_rejected")), default=0)
+
+
+def record_rejection(row, ticket, result):
+    if (result["Status"] not in {"Cancelled", "ApiCancelled", "Inactive", "Error"}
+            or Decimal(str(result["Filled"])) != 0 or row["filled"]
+            or result["OrderRef"] != row["ref"] or result["LocalSymbol"] != ticket["local_symbol"]
+            or result["Action"] != row["side"] or Decimal(str(result["Quantity"])) != row["qty"]):
+        return
+    error = result.get("ErrorText", "")
+    row.update(terminal=True, rejected=True, broker_status=result["Status"], error=error,
+               pricing_rejected=bool(re.search(r"\bError 110\b", error)))
+
+
+def recover_rejected_orders(batches, runs):
+    results = {}
+    for batch in batches:
+        orders = []
+        for leg in batch["legs"]:
+            for order in leg["orders"]:
+                orders.append(order)
+                if order["terminal"]:
+                    continue
+                day = order["date"]
+                if day not in results:
+                    audit = runs / day / "ibkr_paper.jsonl"
+                    results[day] = {}
+                    if audit.is_file():
+                        for line in audit.read_text(encoding="utf-8").splitlines():
+                            event = json.loads(line)
+                            if event.get("event") == "submit_result":
+                                results[day][event["OrderRef"]] = event
+                if order["ref"] in results[day]:
+                    record_rejection(order, leg["ticket"], results[day][order["ref"]])
+        if orders and all(row.get("pricing_rejected") for row in orders):
+            batch["done"] = True
+
+
 def next_orders(batch):
     """Return (leg, stage, signed direction multiplier, count) for the next DAY."""
     legs = batch["legs"]
-    attempted = max((row["stage"] for leg in legs for row in leg["orders"]), default=0)
+    attempted = placement_stage(row for leg in legs for row in leg["orders"])
     residuals = []
     for leg in legs:
         filled = sum(row["filled"] for row in leg["orders"] if row["stage"] <= 2)
@@ -112,6 +151,7 @@ class Ledger:
         self.path = path
         self.day = now_et().date().isoformat()
         self.batches = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+        recover_rejected_orders(self.batches, session.path.parent.parent)
 
     def save(self):
         atomic_json(self.path, self.batches)
@@ -172,6 +212,12 @@ class Ledger:
             observed.add(ref)
             leg, row = known[ref]
             order, status = trade.order, trade.orderStatus
+            if row.get("rejected"):
+                if (status.status not in {"Cancelled", "ApiCancelled", "Inactive", "Error"}
+                        or trade.contract.localSymbol != leg["ticket"]["local_symbol"]
+                        or order.action != row["side"] or trader.D(status.filled)):
+                    raise ValueError(f"{ref}: broker contradicts the recorded rejection")
+                continue
             if row.get("legacy_filled"):
                 # Amendment 1 used historical manual GTC orders. Completed
                 # API records can omit quantities, which the seed verifies
@@ -201,6 +247,8 @@ class Ledger:
                     raise ValueError(f"{ref}: terminal ledger order is active at the broker")
                 open_by_ref[ref] = trade
         for ref, (_, row) in known.items():
+            if row.get("rejected") and traded[ref]:
+                raise ValueError(f"{ref}: execution found for an immediately rejected order")
             row["filled"] = max(row["filled"], traded[ref])
             if row["filled"] > row["qty"]:
                 raise ValueError(f"{ref}: excess fill quantity")
@@ -270,7 +318,7 @@ class Ledger:
         orders = [row for leg in batch["legs"] for row in leg["orders"]]
         if any(not row["terminal"] for row in orders):
             return
-        stage = max((row["stage"] for row in orders), default=0)
+        stage = placement_stage(orders)
         if (batch["entry"] and (stage >= 2 or batch.get("flatten_for_main"))
                 and not batch.get("not_established_logged")
                 and (batch.get("flatten_for_main") or any(
@@ -279,7 +327,7 @@ class Ledger:
                 ))):
             self.session.log("entry_outcome", book=batch["book"], outcome="position not established")
             batch["not_established_logged"] = True
-        if any(row["stage"] == 3 for row in orders):
+        if stage == 3:
             if any(sum(row["filled"] for row in leg["orders"] if row["stage"] == 3) != qty
                    for leg, _, _, qty in next_orders(batch)):
                 raise ValueError("Follow-up order left residual exposure")
@@ -315,7 +363,7 @@ class Ledger:
                     limit = ((ask if buy else bid) / tick).quantize(
                         Decimal(1), rounding=ROUND_CEILING if buy else ROUND_FLOOR) * tick
                 else:
-                    limit = trader.tick_round((bid + ask) / 2, tick)
+                    limit = trader.tick_round((bid + ask) / 2, tick, side=ticket["side"])
                 if limit <= 0:
                     raise ValueError("Auto limit must be positive")
                 prices[index] = (limit, monotonic(), None)
@@ -341,10 +389,13 @@ class Ledger:
             if last is not None:
                 value, source = last, "delayed last trade"
             elif reference is not None:
-                value, source = reference / (ticket["strategy_tick"] / tick), "ticket reference close"
+                value, source = reference, "ticket reference close"
             else:
                 raise ValueError(f"{ref}: no usable quote or fallback price for spread")
-            limit = trader.tick_round(value, tick)
+            try:
+                limit = trader.tick_round(value, tick, side=ticket["side"])
+            except ValueError as error:
+                raise ValueError(f"{ref}: invalid {source} for spread pricing: {error}") from error
             prices[index] = (limit, monotonic(), (source, stamp or ticket["signal_bar_date"]))
         return prices
 
@@ -385,6 +436,8 @@ class Ledger:
                                                     side=side, order_type="LMT", tif="DAY", at_mid=True))
             contract, tick = session.qualify_contract(staged_qty)
             ref = source["ticket_id"] + {1: "", 2: "-R1", 3: "-F1"}[stage]
+            if any(row["ref"] == ref for row in leg["orders"]):
+                ref += "-" + self.day.replace("-", "")
             prepared.append((leg, staged_qty, contract, tick, ref, stage))
         window_contracts = [item[2] for item in prepared]
         if len({item.localSymbol for item in window_contracts}) == 1:
@@ -436,7 +489,13 @@ class Ledger:
             if fallback:
                 session.log("quote fallback", ref=ref, source=fallback[0], quote_date=fallback[1], limit=limit)
             session.log("auto_order", book=batch["book"], stage=stage, ref=ref, limit=limit)
-            session.submit(ticket, contract, ticket["qty"], limit, ref)
+            def remember_result(result):
+                record_rejection(row, ticket, result)
+                if row.get("rejected"):
+                    recover_rejected_orders(self.batches, session.path.parent.parent)
+                    self.save()
+
+            session.submit(ticket, contract, ticket["qty"], limit, ref, on_result=remember_result)
         self.refresh()
 
 
@@ -499,7 +558,7 @@ def run(session, trader, path=None):
         raise ValueError("Multiple outstanding batches require review")
     if batches:
         batch, = batches
-        stage = max((row["stage"] for leg in batch["legs"] for row in leg["orders"]), default=0)
+        stage = placement_stage(row for leg in batch["legs"] for row in leg["orders"])
         if getattr(args, "ticket_id", None):
             if args.ticket_id not in {leg["ticket"]["ticket_id"] for leg in batch["legs"]}:
                 raise ValueError("Ticket ID does not match the outstanding amendment batch")

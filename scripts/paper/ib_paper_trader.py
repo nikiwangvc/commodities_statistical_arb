@@ -5,7 +5,7 @@ import csv
 from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP
 import json
 import os
 from pathlib import Path
@@ -15,19 +15,19 @@ from time import monotonic
 
 if __package__:
     from . import paper_auto_execution as automation
-    from .ib_paper_client import make_client
+    from .ib_paper_client import CompetingMarketDataSession, make_client
     from .diagnostic_flatten import CB_REF, CB_PERM_ID, FLAT_REF, FLAT_TICKET, FLAT_QTY, FLAT_SYMBOL, RUN_DATE
     from . import ibkr_mapping as mapping
     from .reconcile_ibkr import TICKETS, read_csv
 else:
     import paper_auto_execution as automation
-    from ib_paper_client import make_client
+    from ib_paper_client import CompetingMarketDataSession, make_client
     from diagnostic_flatten import CB_REF, CB_PERM_ID, FLAT_REF, FLAT_TICKET, FLAT_QTY, FLAT_SYMBOL, RUN_DATE
     import ibkr_mapping as mapping
     from reconcile_ibkr import TICKETS, read_csv
 
 CONFIG = Path(__file__).resolve().parents[2] / "src/config/paper"
-TERMINAL = {"Filled", "Cancelled", "ApiCancelled", "Inactive"}
+TERMINAL = {"Filled", "Cancelled", "ApiCancelled", "Inactive", "Error"}
 MUTATIONS = {"place", "cancel", "requote", "flatten"}
 ROOT = re.compile(r"(CB|CSC|ZO)[FGHJKMNQUVXZ]\d{1,4}")
 D = mapping.decimal
@@ -68,8 +68,9 @@ def price(value):
         return None
 
 
-def tick_round(value, tick):
-    rounded = (value / tick).quantize(Decimal(1), rounding=ROUND_HALF_UP) * tick
+def tick_round(value, tick, *, side=None):
+    direction = {"SELL": ROUND_CEILING, "BUY": ROUND_FLOOR}.get(side, ROUND_HALF_UP)
+    rounded = (value / tick).quantize(Decimal(1), rounding=direction) * tick
     if rounded <= 0:
         raise ValueError("Tick-rounded price must be positive")
     return rounded
@@ -150,6 +151,10 @@ class Session:
         try:
             result = getattr(self.ib, name)(*args, **kwargs)
         except Exception as error:
+            if getattr(error, "code", None) == 10197:
+                refusal = CompetingMarketDataSession()
+                self.log("market_data_refusal", code=10197, message=str(refusal))
+                raise refusal from error
             self.log("response_error", method=name, message=str(error))
             raise
         response = describe(result) if describe else len(result) if isinstance(result, list) else None
@@ -206,9 +211,9 @@ class Session:
         if (D(details.contract.multiplier) != ticket["point_value"] * ticket["magnifier"]
                 or D(details.priceMagnifier) != ticket["magnifier"] or not tick):
             raise ValueError(f"{symbol}: inconsistent multiplier, price magnifier or tick")
-        if ticket["strategy_tick"] / tick not in {1, ticket["magnifier"]}:
+        if tick != ticket["strategy_tick"] and tick * ticket["magnifier"] != ticket["strategy_tick"]:
             raise ValueError(f"{symbol}: API tick does not match a supported quote unit")
-        return contract, tick
+        return contract, ticket["strategy_tick"]
 
     def qualify(self, ticket):
         symbol = ticket["local_symbol"]
@@ -220,14 +225,11 @@ class Session:
             raise ValueError(f"{symbol}: flatten requires a current two-sided quote")
         if not reference:
             raise ValueError(f"{symbol}: no usable snapshot mid or last")
-        # A magnifier alone does not identify the wire price unit. Compare the
-        # reported minimum tick with the known exchange tick in strategy units.
-        scale = ticket["strategy_tick"] / tick
         if ticket.get("at_mid"):
-            return contract, tick, tick_round(mid, tick), bid, ask, last, mid
-        if not reference * scale / 2 <= ticket["limit"] <= reference * scale * 2:
+            return contract, tick, tick_round(mid, tick, side=ticket["side"]), bid, ask, last, mid
+        if not reference / 2 <= ticket["limit"] <= reference * 2:
             raise ValueError(f"{symbol}: limit/reference outside 0.5x to 2x of current market")
-        limit = tick_round(ticket["limit"] / scale, tick)
+        limit = tick_round(ticket["limit"], tick)
         if not reference / 2 <= limit <= reference * 2:
             raise ValueError(f"{symbol}: rounded limit outside 0.5x to 2x of current market")
         return contract, tick, limit, bid, ask, last, mid
@@ -302,7 +304,7 @@ class Session:
         return {row["ref"] for line in self.path.read_text(encoding="utf-8").splitlines()
                 if (row := json.loads(line))["event"] == "submit_intent"}
 
-    def submit(self, ticket, contract, quantity, limit, ref):
+    def submit(self, ticket, contract, quantity, limit, ref, *, on_result=None):
         fields = dict(action=ticket["side"], totalQuantity=quantity, orderType=ticket["order_type"],
                       orderRef=ref, tif=ticket["tif"], account=self.accounts[0])
         if ticket["order_type"] == "LMT":
@@ -312,7 +314,10 @@ class Session:
                              request=ref, describe=order_row)
         acknowledged = {"PreSubmitted", "Submitted", "Filled"}
         await_status(self.ib, trade, acknowledged | TERMINAL)
-        self.log("submit_result", **order_row(trade))
+        result = order_row(trade)
+        self.log("submit_result", **result)
+        if on_result:
+            on_result(result)
         if trade.orderStatus.status not in acknowledged:
             raise ValueError(f"{ref}: broker returned {trade.orderStatus.status}")
 
@@ -339,7 +344,7 @@ class Session:
                                 describe=lambda trade: order_row(trade) if trade else None)
         if response is None:
             raise ValueError("Broker did not track the cancellation")
-        await_status(self.ib, response, TERMINAL - {"Inactive"})
+        await_status(self.ib, response, TERMINAL - {"Inactive", "Error"})
         self.log("cancel_result", **order_row(response))
         return response
 
@@ -746,7 +751,7 @@ def execute(session, ticket_path, tickets, confirm):
     if not bid or not ask or bid > ask:
         raise ValueError("Requote requires a valid current bid and ask")
     mid = (bid + ask) / 2
-    limit = tick_round(mid, tick)
+    limit = tick_round(mid, tick, side=ticket["side"])
     session.log("requote_quote", ref=ref, bid=bid, ask=ask, mid=mid, rounded=limit)
     cancelled = session.cancel(target, working)
     if cancelled.orderStatus.status == "Filled":

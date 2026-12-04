@@ -174,7 +174,7 @@ class TraderTests(unittest.TestCase):
     def test_flatten_cancels_then_buys_two_at_rounded_mid(self):
         target, args = self.flatten_setup()
         output = self.invoke("flatten", "--preview", "--client-id", "0", *args)
-        self.assertIn("BUY 2 CSCF7 LMT 1.558 DAY", output)
+        self.assertIn("BUY 2 CSCF7 LMT 1.557 DAY", output)
         self.assertEqual(self.ib.cancelled, [])
         self.invoke("flatten", "--yes", "--client-id", "0", *args, answer="no", code=2)
         self.assertEqual(self.ib.cancelled, [])
@@ -184,7 +184,7 @@ class TraderTests(unittest.TestCase):
         self.assertEqual(trade.contract.localSymbol, "CSCF7")
         self.assertEqual((trade.order.action, trade.order.totalQuantity, trade.order.lmtPrice,
                           trade.order.tif, trade.order.orderRef),
-                         ("BUY", 2, 1.558, "DAY", trader.FLAT_REF))
+                         ("BUY", 2, 1.557, "DAY", trader.FLAT_REF))
         log = [json.loads(line) for line in (self.run_dir / "ibkr_paper.jsonl").read_text().splitlines()]
         quotes = [row for row in log if row["event"] == "flatten_quote"]
         self.assertEqual(quotes[-1]["mid"], "1.5575")
@@ -209,7 +209,7 @@ class TraderTests(unittest.TestCase):
 
         self.ib.reqTickers = snapshot
         output = self.invoke("flatten", "--preview", "--client-id", "0", *args)
-        self.assertIn("BUY 2 CSCF7 LMT 1.558 DAY", output)
+        self.assertIn("BUY 2 CSCF7 LMT 1.557 DAY", output)
         self.assertEqual(requests, [1, 3])
         self.assertEqual(self.ib.submitted, [])
         self.assertEqual(self.ib.cancelled, [])
@@ -226,7 +226,7 @@ class TraderTests(unittest.TestCase):
         trade.orderStatus.status = "Filled"
         trade.orderStatus.filled = 2
         self.ib.executions.append(self.fill(trade.contract, ref=trader.FLAT_REF, perm_id=800,
-                                            order_id=100, qty=2, side="BOT", amount=1.558, fee=5.92))
+                                            order_id=100, qty=2, side="BOT", amount=1.557, fee=5.92))
         self.ib.positions.clear()
         with patch.object(trader, "datetime", wraps=datetime) as clock:
             clock.now.return_value = datetime(2026, 11, 30, 20, tzinfo=timezone.utc)
@@ -299,10 +299,10 @@ class TraderTests(unittest.TestCase):
         self.assertEqual(self.ib.submitted, [])
         self.assertEqual(trader.tick_round(Decimal("1.5585"), Decimal("0.001")), Decimal("1.559"))
 
-    def test_multiplier_and_api_quote_scaling(self):
-        self.ib.quote = NS(bid=1.34975, ask=1.3505, last=1.35)
+    def test_multiplier_and_displayed_tick(self):
+        self.ib.quote = NS(bid=134.975, ask=135.05, last=135)
         self.ib.tick = 0.00025
-        self.assertIn("1.35025", self.invoke("preview"))
+        self.assertIn("135.025", self.invoke("preview"))
         self.ib.magnifier = 1
         self.assertIn("inconsistent multiplier", self.invoke("preview", code=2))
         self.ib.magnifier, self.ib.multiplier = 100, 200

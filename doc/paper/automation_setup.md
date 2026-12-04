@@ -50,6 +50,15 @@ last trade or the ticket reference close for any leg without a usable quote.
 The trader checks prices for the whole spread before submitting and records
 each fallback in the audit and daily summary. An unplaced exit can carry
 forward while its original position is still held.
+Limit prices use the displayed tick, 0.025 cents for CB and 0.001 USD for
+CSC. Midpoints and fallbacks round toward the passive side. Exit crossing
+rounds toward execution. An immediate error 110 rejection with zero fills
+is recorded in the ledger and excluded from the placement count.
+
+If IBKR returns error 10197, another IBKR session is using market data.
+Log out of mobile and web IBKR sessions during 15:55–17:00 ET. The trader
+refuses placement in that run and reports the cause in the Windows
+notification and daily summary.
 
 Supervise the first day. Verify the premarket signal logs, the quote type and
 DAY limits in the pre-close audit, and the closing export and residuals in
