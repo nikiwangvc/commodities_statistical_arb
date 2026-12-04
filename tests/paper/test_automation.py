@@ -1002,3 +1002,90 @@ def test_hidden_launcher_propagates_phase_exit_code(tmp_path):
     wscript = Path(databento_key_store.POWERSHELL).parents[2] / "wscript.exe"
     assert subprocess.run([str(wscript), "//B", "//Nologo", str(launcher), "preclose"],
                           timeout=20).returncode == 7
+
+
+def adopted_d1_exit(scenario):
+    """Ledger holding the D1 spread plus today's hand-entered exit tickets."""
+    scenario.now = scenario.now.replace(month=12, day=4, hour=14, minute=10)
+    folder = scenario.run / "diag_d1"
+    folder.mkdir(parents=True)
+    day = scenario.run.name
+    base = dict(run_date=day, pair="CBCSC", version="diag_d1", exchange="CME", currency="USD",
+                order_type="LMT", reason="time_exit", signal_bar_date="2026-12-01")
+    tickets = [
+        dict(base, ticket_id="DIAG-20261204-CBCSC-A-CBF7", leg="a", local_symbol="CBF7",
+             multiplier=200, side="SELL", qty=1, ref_price=133.75),
+        dict(base, ticket_id="DIAG-20261204-CBCSC-B-CSCF7", leg="b", local_symbol="CSCF7",
+             multiplier=20000, side="BUY", qty=2, ref_price=1.56),
+    ]
+    scenario.write_book(folder, tickets, current=(1, -2), target=(0, 0), action="time_exit")
+    signal, = paper_auto_report.rows(folder / "signal_log.csv")
+    signal.update(bar_date="2026-12-01", z="-1.1", block_reason="")
+    trader.mapping.write_csv(folder / "signal_log.csv", signal, [signal])
+    entry = [dict(ticket=dict(local_symbol=symbol), orders=[dict(
+        ref=f"DIAG-20261125-{symbol}", stage=1, date="2026-11-25", qty=abs(qty),
+        side="BUY" if qty > 0 else "SELL", filled=abs(qty), terminal=True)]) for symbol, qty in
+        (("CBF7", 1), ("CSCF7", -2))]
+    ledger = scenario.runs.parent / "execution_ledger.json"
+    ledger.write_text(json.dumps([dict(book="diag_d1", entry=True, date="2026-11-25", done=True,
+                                       legs=entry)]), encoding="utf-8")
+    broker = scenario.broker
+    broker.positions = [NS(contract=broker.contract_factory(localSymbol=symbol, exchange="CME", currency="USD"),
+                           position=qty, avgCost=0) for symbol, qty in (("CBF7", 1), ("CSCF7", -2))]
+    for ticket in tickets:
+        order = NS(orderId=0, permId=900 + len(broker.orders), clientId=0, orderRef=ticket["ticket_id"],
+                   action=ticket["side"], totalQuantity=ticket["qty"], orderType="LMT", tif="DAY",
+                   lmtPrice=ticket["ref_price"])
+        broker.orders.append(broker.trade(broker.contract_factory(
+            localSymbol=ticket["local_symbol"], exchange="CME", currency="USD"), order))
+    return ledger
+
+
+def test_unadopted_manual_exit_stops_export(scenario):
+    adopted_d1_exit(scenario)
+    assert scenario.command("export") == 2
+    assert not scenario.broker.submitted
+
+
+def test_adopted_manual_exit_is_tracked_without_new_orders(scenario):
+    ledger = adopted_d1_exit(scenario)
+    refs = paper_auto_report.adopt_manual(scenario.run, ledger)
+    assert refs == ["DIAG-20261204-CBCSC-A-CBF7", "DIAG-20261204-CBCSC-B-CSCF7"]
+    with pytest.raises(ValueError, match="outstanding"):
+        paper_auto_report.adopt_manual(scenario.run, ledger)
+    assert scenario.command("export") == 0
+    assert scenario.command("place", "--scheduled") == 0
+    assert not scenario.broker.submitted
+    scenario.broker.expire({"CBF7": 1, "CSCF7": 2})
+    for index, trade in enumerate(scenario.broker.completed):
+        scenario.broker.executions.append(NS(contract=trade.contract, execution=NS(
+            orderRef=trade.order.orderRef, orderId=0, permId=trade.order.permId, execId=f"X{index}",
+            shares=trade.order.totalQuantity, side="SLD" if trade.order.action == "SELL" else "BOT",
+            price=1, time=scenario.now), commissionReport=NS(execId=f"X{index}", commission=2.96,
+                                                             currency="USD")))
+    assert scenario.command("export", "--closing") == 0
+    batch = json.loads(ledger.read_text(encoding="utf-8"))[-1]
+    assert batch["done"] and all(order["terminal"] and order["filled"] == order["qty"]
+                                 for leg in batch["legs"] for order in leg["orders"])
+    assert not scenario.broker.submitted
+
+
+def test_adoption_refuses_tickets_that_do_not_flatten(scenario):
+    ledger = adopted_d1_exit(scenario)
+    batches = json.loads(ledger.read_text(encoding="utf-8"))
+    batches[0]["legs"][1]["orders"][0]["filled"] = 3
+    ledger.write_text(json.dumps(batches), encoding="utf-8")
+    with pytest.raises(ValueError, match="do not flatten"):
+        paper_auto_report.adopt_manual(scenario.run, ledger)
+
+
+def test_adopted_manual_exit_closing_report(scenario):
+    ledger = adopted_d1_exit(scenario)
+    paper_auto_report.adopt_manual(scenario.run, ledger)
+    scenario.broker.expire()
+    assert scenario.command("export", "--closing") == 0
+    batches = json.loads(ledger.read_text(encoding="utf-8"))
+    paper_auto_report.report(scenario.run, batches)
+    assert (scenario.run / "daily_summary.md").is_file()
+    assert all(order["terminal"] and not order["filled"]
+               for leg in batches[-1]["legs"] for order in leg["orders"])

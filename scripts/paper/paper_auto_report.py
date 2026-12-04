@@ -82,6 +82,55 @@ def seed_ledger(runs):
     return ledger
 
 
+ADOPTABLE_REASONS = {"exit", "stop", "time_exit"}
+
+
+def adopt_manual(run, batches_path):
+    """Register today's D1 exit tickets that were entered by hand in TWS.
+
+    The orders must carry the ticket IDs as their Order Ref and be LMT DAY
+    with the ticket quantity. The ledger then tracks them exactly like an
+    automated stage-1 submission: the next broker refresh reads their status
+    and executions by Order Ref, and any mismatch stops the automation.
+    """
+    if __package__:
+        from . import ib_paper_trader as trader
+    else:
+        import ib_paper_trader as trader
+
+    day = run.name
+    path = run / "diag_d1" / "order_ticket.csv"
+    tickets = [trader.checked_ticket(row) for row in rows(path)]
+    if {ticket["leg"] for ticket in tickets} != {"a", "b"} or len(tickets) != 2:
+        raise ValueError("Adoption requires both D1 spread-leg tickets")
+    if any(ticket["run_date"] != day or ticket["version"] != "diag_d1" or ticket["pair"] != "CBCSC"
+           or ticket["reason"] not in ADOPTABLE_REASONS for ticket in tickets):
+        raise ValueError("Adoption is limited to today's D1 CB/CSC exit tickets")
+    with trader.mutation_lock(batches_path.parent, True):
+        batches = json.loads(batches_path.read_text(encoding="utf-8")) if batches_path.exists() else []
+        if any(not batch["done"] for batch in batches):
+            raise ValueError("An outstanding ledger batch already exists")
+        known = {order["ref"] for _, order in ledger_orders(batches)}
+        if any(ticket["ticket_id"] in known for ticket in tickets):
+            raise ValueError("Today's D1 tickets are already in the ledger")
+        held = expected_positions(batches, "diag_d1")
+        if any(held.get(ticket["local_symbol"], 0) != -trader.signed(ticket["side"], ticket["qty"])
+               for ticket in tickets) or len(held) != 2:
+            raise ValueError(f"Tickets do not flatten the ledger D1 position {dict(held)}")
+        if expected_positions(batches, "main"):
+            raise ValueError("The main book holds a position")
+        legs = []
+        for ticket in tickets:
+            stored = {key: str(value) if isinstance(value, Decimal) else value for key, value in ticket.items()}
+            legs.append(dict(ticket=stored, orders=[dict(
+                ref=ticket["ticket_id"], stage=1, date=day, qty=ticket["qty"], side=ticket["side"],
+                filled=0, terminal=False, manual=True,
+            )]))
+        batches.append(dict(book="diag_d1", entry=False, date=day, done=False, legs=legs))
+        atomic_json(batches_path, batches)
+    return [ticket["ticket_id"] for ticket in tickets]
+
+
 def rows(path):
     if not path.exists():
         return []
@@ -247,7 +296,7 @@ def report(run, batches, phase_error=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("snapshots", "report", "seed-ledger"))
+    parser.add_argument("mode", choices=("snapshots", "report", "seed-ledger", "adopt-manual"))
     parser.add_argument("--phase-error")
     args = parser.parse_args()
     _, runs, _ = settings()
@@ -256,6 +305,10 @@ def main():
         return 0
     run = runs / now_et().date().isoformat()
     ledger = runs.parent / "execution_ledger.json"
+    if args.mode == "adopt-manual":
+        refs = adopt_manual(run, ledger)
+        print(f"Adopted manual D1 orders {', '.join(refs)} into {ledger}")
+        return 0
     batches = json.loads(ledger.read_text(encoding="utf-8")) if ledger.exists() else []
     if args.mode == "snapshots":
         snapshots(run, batches)
