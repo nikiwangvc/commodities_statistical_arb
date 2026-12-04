@@ -44,3 +44,4 @@ date,task_title,task_type,agent,model,outcome,retries,minutes,notes
 2026-12-02,T-O follow-up Amendment 3 quote fallback + D1 exit carry,bug fix with real repro,codex,gpt-6.2-sol,succeeded,0,,"commit 7bc7c3f; Amendment 3 registered 198806d 19:10 ET before code; commission-inclusive unrealized; 114 tests"
 2026-12-03,T-O follow-up tick rounding + rejection recovery + error 10197,bug fix with real repro,codex,gpt-6.2-sol,succeeded,0,,"commit 87d6085; CB displayed tick 0.025; rejected orders terminal; competing session alert; 120 tests"
 2026-12-03,T-P final sponsor deck 2026-12-04,presentation,antigravity,gemini-4-hydrogen-xhigh,succeeded,0,,"branch CPuwell/sponsor-final-meeting-deck 6fea7d7; 8 slides; placeholder for 12-04 end-to-end test"
+2026-12-04,T-O follow-up delayed snapshot fallback for CSC,bug fix with real repro,codex,gpt-6.2-sol,succeeded,0,,"commit 274de5e; root cause of preview-vs-place difference not identified; snapshot fallback added; 126 tests"
