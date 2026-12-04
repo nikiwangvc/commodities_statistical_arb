@@ -1,105 +1,44 @@
-# Spoken Script: CB/CSC Pair Trading & IBKR Paper Update (8 Slides)
+# Speaker script: final sponsor update, 2026-12-04 (8 slides, about 7 minutes)
 
-> **Presenter notes**: First-person English script (`I` / `we`), ~40–65 seconds per slide (~105–155 words each). Strategy results come from the model; live paper execution was tested for workflow plumbing and reconciliation.
+## Slide 1: Title
+Hi everyone. Today I'll cover three things: the strategy results, what happened when we ran it live on IBKR Paper, and the automated paper-trading workflow I built. Up front: all strategy performance numbers come from the model, and the live paper account was used to test execution.
 
----
+## Slide 2: Main version vs D1
+Both versions use the same CB/CSC cointegration mean-reversion rules: a 200-day estimation window refit every 50 days, entry when the z-score goes beyond 2 and turns back, exit inside 0.5, a stop at 4, and a 40-day time stop. The only difference is the Johansen filter. In the main version it is very strict: historically it passed on 8.4% of days and blocked all 14 entry opportunities on this pair. So the chance of a main-version signal in two weeks was about 1.6%, and indeed it had none this week. On November 30 the spread turned back, but Johansen blocked it. To have trades to work with, we ran D1: the same rules without Johansen, pre-registered before any order.
 
-## Slide 1 — Title (`CB/CSC pair trading: results and an automated IBKR paper-trading workflow`)
+## Slide 3: Backtest
+Our backtest with the full rules, Johansen on, from November 2023 to April 2026, lost money: CB/CSC −3.29% from its single trade, a 40-day time exit, and CSC/ZO −3.84% from two trades. The sponsor's report shows +2.1% and +5.6%. Turning Johansen off didn't close the gap either: none of the 16 settings we tested reproduced the report.
 
-**Target time**: ~45 seconds (~104 words)
+## Slide 4: Model result over the paper window
+Because paper trading started late, I simulated D1 from its actual entry signal: entry at the October 23 close and exit at the 40-day stop on December 2. The position was long 1 CB and short 2 CSC, with both contracts rolled once. Instead of reverting, the spread kept diverging: CB fell about 7 cents and CSC rose about 2.4 cents. The trade lost $3,970 gross, or about $4,006 after commissions. The main version stayed out, so in this case the Johansen filter avoided a loss. Still, one trade is not evidence about the strategy.
 
-> Hello everyone. Today I want to walk through our final update on the CB/CSC pair-trading project—covering our strategy replication, the model result over the paper-trading window, live execution via our automated IBKR Paper script, and our conclusions.
-> Let me state the core distinction up front: all strategy performance numbers come from the model, whereas execution plumbing and broker reconciliation were tested live on IBKR Paper.
-> I will start by comparing the main strategy and our diagnostic version D1, then show the multi-year backtest, the simulated paper-window trade, what actually happened in IBKR Paper, and what we are handing off.
+## Slide 5: Live execution on IBKR Paper
+In the paper account we got real fills: CSC sold on November 25 and CB bought on November 30, so one leg was unhedged for five days. My script's positions and P&L reconcile exactly with IBKR: both showed −$168.88 on December 2. The automated exit that was due on December 2 didn't go out, and each day exposed a real issue: a closable console window, a missing CSC quote, a tick-size bug and a competing login session. Every failure stopped safely, with no wrong trades, and each was fixed.
 
----
+## Slide 6: The script workflow
+This is the daily loop, scheduled by Windows. At 15:30 it updates the data and computes the signal. Around 16:40 it places orders, with paper-only safety checks: paper ports, a paper account, no duplicates and a kill switch. At 17:30 it exports from IBKR and reconciles positions and P&L. This morning I ran it end to end. Data, signal, the exit tickets and the preview all worked, with both legs priced and on valid ticks. But the API never received a CSC quote, even after three tries including a snapshot. So I placed the exit manually, at exactly the script's prices.
 
-## Slide 2 — Main version vs D1
+## Slide 7: What live trading revealed
+Live trading showed things a backtest can't. CB is extremely illiquid: 3 to 47 contracts a day, so its closing price can be off from settlement by about $200 per contract, and the bid-ask spread is about $490 per contract versus the $2 assumed. Commissions are $2.96 a side. And to be transparent: we didn't subscribe to real-time CME data, so every quote was delayed by up to 15 minutes. That was the main cause of our order-placement problems. With a subscription, the script's first step, a live quote, should succeed, although we haven't been able to test that.
 
-**Target time**: ~60 seconds (~149 words)
-
-> Here is how our two strategy versions compare. Both use the exact same core cointegration mean-reversion rules on CB butter versus CSC cheese on CME: a 200-day estimation window refitted every 50 days, entering when absolute z exceeds two and turns back, exiting inside 0.5, stopping at four, a 40-day time stop, and a half-life filter.
-> The only difference is that the main version adds the Johansen 95% cointegration filter. Historically, that filter is very strict: it passed on just 8.4% of days and blocked all 14 of 14 CB/CSC entry crossings, giving roughly a 1.6% signal chance in two weeks versus about 21% without it.
-> This week, main had no signal: on November 30 the spread turned back inside the threshold, but Johansen failed and blocked entry. D1 removes only Johansen and was pre-registered on November 25 before any order.
-
----
-
-## Slide 3 — Backtest results vs sponsor report
-
-**Target time**: ~48 seconds (~113 words)
-
-> Next is our independent backtest under the full rules with Johansen turned on, from November 20, 2023 to April 10, 2026, using a separate 10-million-dollar account per pair, 5% risk, and the 200-by-50 windows.
-> On CB/CSC, we got minus 3.29% from one trade—a 40-day time exit at a loss. On CSC/ZO, we got minus 3.84% across two trades.
-> Turning the Johansen filter off did not reproduce the sponsor's report either: none of the 16 parameter settings we tested matched. By comparison, the sponsor report claimed plus 2.1% on CB/CSC and plus 5.6% on CSC/ZO, so that gap remains unexplained by our replication.
+## Slide 8: Conclusions and handoff
+To sum up: we could not reproduce the reported returns, and CB/CSC loses money with or without the Johansen filter. The core problem is that the spread often doesn't revert within 40 days, and trades are too rare to judge. What we're handing over is the replication and audit code plus an automated, reconciled paper-trading workflow, on GitHub under the pu/paper-trading branch. My recommended next steps: a real-time data subscription, testing on a longer history and on all pairs, and running paper trading for months rather than days. Thank you, and I'm happy to take questions.
 
 ---
 
-## Slide 4 — Model result over the paper window
+## Likely questions
 
-**Target time**: ~63 seconds (~153 words)
+**Why D1, and isn't it cherry-picking?**
+The main version had almost no chance to trade in two weeks, so we needed a version that could. D1 changes only one rule and was registered before any order. Its trade lost money, and we report that.
 
-> Because paper trading started late, I simulated D1 from its actual entry signal: triggered October 22, entered at the October 23 close, and exited at the 40-day stop on December 2.
-> Using Databento closes, we held long one CB and short two CSC—hedge ratio about 2.02, rounded to two—rolling CBZ6 to CBF7 on October 30 and CSCZ6 to CSCF7 on November 20.
-> Across those four contract legs, CB lost 170 and 1,840, and CSC lost 360 and 1,600. Cumulative gross fell from minus 410 on October 30 to minus 2,170, minus 3,660, and minus 3,970 at exit. After 35.52 in commissions for 12 contract-sides at 2.96, net P&L was minus 4,005.52—about minus 0.4% of one million dollars.
-> The spread kept diverging—CB fell about seven cents and CSC rose about 2.4 cents. Main stayed out at zero P&L, avoiding a loss here, though one trade is not evidence about the strategy.
+**Why simulate from October 23?**
+That is when the strategy's actual entry signal fired. Paper trading started too late to catch it, so the model shows the full trade, and the paper account shows real execution.
 
----
+**Is the script ready to use?**
+The data, signal, reconciliation and P&L parts work and match IBKR. Automated order placement still failed for the illiquid CSC leg on delayed data. It needs a real-time subscription and a few weeks of supervised runs before anyone relies on it.
 
-## Slide 5 — Live execution via my script on IBKR Paper
+**Can you trust the model numbers given how illiquid CB is?**
+Only roughly. Closing prices on such a thin contract can be off by about a cent, and real fills would pay the bid-ask spread, so actual results could differ in either direction. The direction of the conclusion doesn't change: the trade lost money because the spread kept diverging.
 
-**Target time**: ~60 seconds (~147 words)
-
-> Turning to live execution on IBKR Paper, we got real fills: selling two CSC at 1.583 and 1.582 on November 25, and buying one CB five days later at 135.975 on November 30, leaving one leg unhedged for five days at 2.96 commission per contract-side.
-> Our script's positions and P&L reconcile exactly with IBKR—on December 2, both show minus 168.88 unrealized including commissions.
-> The automated exit due December 2 did not fill on December 2 or 3, which surfaced real bugs we have now fixed: on December 1, a closed task console window, now hidden with recovery; on December 2, delayed data lacking a two-sided CSC quote, now handled with retries and a pre-registered fallback; and on December 3, 0.025 tick rounding, competing login detection, and export handling after rejected orders. Every failure stopped safely, with zero wrong trades.
-
----
-
-## Slide 6 — The script workflow: daily paper-trading loop
-
-**Target time**: ~48 seconds (~113 words)
-
-> This diagram shows the automated daily loop running hidden under Windows Task Scheduler, backed by about 120 automated tests.
-> At 15:30, the script pulls the latest data and computes the daily signal. Around 16:40, it runs order placement with strict paper-only safeguards: only paper ports 7497 or 4002, a DU paper account check, duplicate-order protection, and a kill switch. At 17:30, it exports IBKR activity, reconciles positions and P&L against our ledger, and writes the daily summary with IBKR P&L.
-> Notice the placeholder box at the bottom for the December 4 end-to-end test, which we will update right after this morning's verification run.
-
----
-
-## Slide 7 — What live trading revealed that backtests cannot
-
-**Target time**: ~51 seconds (~122 words)
-
-> Live paper trading revealed execution realities that historical backtests miss completely.
-> First, CB butter is extremely illiquid—only three to 47 contracts trade per day, and its daily close can differ from settlement by about one cent, or 200 dollars per contract.
-> Second, as you can see in the live TWS quote on the slide, the CB bid-ask spread is around 490 dollars per contract, compared with only two dollars assumed in backtests.
-> Third, commissions add 2.96 per contract-side. Fourth, thin liquidity creates real one-leg fill risk when one side fills days before the other.
-> Because these execution delays and fills materially change outcomes, model P&L and actual execution P&L must always be reported separately.
-
----
-
-## Slide 8 — Conclusions and handoff
-
-**Target time**: ~49 seconds (~117 words)
-
-> To conclude: the sponsor's reported returns could not be reproduced, and with or without the Johansen filter, CB/CSC loses money. The underlying issue is clear—the spread often fails to revert within the 40-day stop, and trades occur too rarely to judge statistically.
-> On the engineering side, we delivered a tested, automated, and reconciled IBKR paper-trading workflow alongside our replication and audit codebase on GitHub at `nikiwangvc/commodities_statistical_arb`, branch `pu/paper-trading`.
-> For next steps, we recommend evaluating the strategy over a longer history and across all pairs, securing real-time market data rather than delayed feeds, and running paper trading for months rather than days. Thank you—I am happy to take questions.
-
----
-
-## 5 Likely Questions & Short Answers
-
-1. **Why D1?**  
-   **A**: The main version's Johansen 95% filter is so strict—passing on only 8.4% of historical days and blocking 14 of 14 CB/CSC entry crossings—that the two-week signal chance is about 1.6%, and it stayed flat all week (blocking a crossing again on November 30). Without relaxing Johansen, we would have had zero live orders to exercise our paper-trading and reconciliation workflow, so we defined D1 strictly to test execution plumbing.
-
-2. **Is D1 cherry-picking?**  
-   **A**: No. D1 was pre-registered on November 25 before any order was placed, specifically to avoid post-hoc rule selection, and we report it transparently alongside main. In fact, D1 lost money in the simulated paper window (minus 4,005.52 net), while main stayed out at zero, and neither version claims positive strategy edge—one trade is not evidence about the strategy.
-
-3. **Why simulate from Oct 23?**  
-   **A**: Paper trading started late on November 25, well after D1's actual entry signal fired on October 22 for entry at the October 23 close, with its 40-day time stop falling on December 2. Simulating from October 23 through December 2 lets us evaluate the full model trade over the paper window cleanly, while keeping actual live IBKR Paper execution results and delays reported separately.
-
-4. **Is the script usable?**  
-   **A**: Yes, for automated IBKR Paper testing and as an audited foundation. We found and fixed the December 1–3 operational bugs—hidden scheduled-task recovery, quote retries and fallback, 0.025 tick rounding, competing login alerts, and rejected-order export handling—every failure stopped safely without wrong trades, positions and P&L reconcile exactly with IBKR (minus 168.88 on December 2), paper-only safety locks are enforced, and about 120 automated tests cover the pipeline. Before live capital, it still needs real-time data and multi-month paper runs.
-
-5. **Why trust the model numbers given illiquid closes?**  
-   **A**: That is a great point: CB trades only 3 to 47 contracts a day and its close can differ from settlement by about one cent ($200 per contract), while live bid-ask spreads run around $490 per contract versus the $2 assumed in backtests. Because Databento close simulations ignore that $490 spread and multi-day one-leg fill delays, the simulated minus 4,005.52 loss is actually an idealized floor—real liquidity friction reinforces our negative finding rather than overturning it.
+**What would it take to continue?**
+A real-time data subscription, longer data history across all pairs, and months of paper trading.
