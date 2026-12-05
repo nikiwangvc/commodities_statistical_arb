@@ -26,7 +26,7 @@ import pandas as pd
 
 import calendar_spreads as cs
 
-PAIRS = [("CB", "CSC"), ("CSC", "DC"), ("CB", "DC"), ("CL", "HO"), ("CSC", "ZO")]
+PAIRS = [("CB", "CSC"), ("CSC", "DC"), ("CB", "DC"), ("CL", "HO"), ("CSC", "ZO"), ("ZC", "ZO")]
 NOTIONAL = 100_000
 
 
@@ -96,12 +96,15 @@ def run_pair(idx_a, idx_b, window):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path("data/research/beta_spreads"))
+    parser.add_argument("--bloomberg", type=Path, help="values-only Bloomberg workbook")
     args = parser.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
-    bars = cs.load()
-    indexes = {root: index_series(bars, root) for root in {r for pair in PAIRS for r in pair}}
+    bars = cs.load_source(args.bloomberg)
+    present = set(bars.root)
+    pairs = [pair for pair in PAIRS if set(pair) <= present]
+    indexes = {root: index_series(bars, root) for root in {r for pair in pairs for r in pair}}
     rows, all_trades = [], []
-    for a, b in PAIRS:
+    for a, b in pairs:
         for window in (252, 504):
             trades = run_pair(indexes[a], indexes[b], window)
             label = dict(pair=f"{a}/{b}", window=window)

@@ -70,10 +70,12 @@ def events(bars, root, rule=cs.Rule()):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path("data/research/vol_shock"))
+    parser.add_argument("--bloomberg", type=Path, help="values-only Bloomberg workbook")
     args = parser.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
-    bars = cs.load()
-    frame = pd.concat([events(bars, root) for root in sorted(cs.POINT_VALUE)], ignore_index=True)
+    bars = cs.load_source(args.bloomberg)
+    roots = sorted(set(bars.root) & set(cs.POINT_VALUE))
+    frame = pd.concat([events(bars, root) for root in roots], ignore_index=True)
     frame.to_csv(args.out / "events.csv", index=False)
     rows = []
     for root, group in frame.groupby("root"):

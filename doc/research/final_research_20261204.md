@@ -1,9 +1,11 @@
 # p010 final research: term structure, volatility shocks, beta spreads
 
-Follow-up to Nour's guidance on 2026-12-04. Scripts are in `scripts/research/`. Outputs go to `data/research/`, which is git-ignored; rerun the scripts to regenerate them.
+Follow-up to Nour's guidance on 2026-12-04. Scripts are in `scripts/research/`. Outputs go to `data/research/`, which is git-ignored; rerun the scripts to regenerate them. Each script takes `--bloomberg <values-only workbook>` to run on the Bloomberg pull instead of Databento.
+
+**Revision (2026-12-04 evening).** The first run kept 3,703 Sunday-dated bars. These are partial Globex evening sessions, concentrated in CL, HO and DC. They are now dropped, as the paper engine already does (`drop_weekend_rows`). Every number below is from the corrected run. The overall conclusion did not change, but some pair-level results did. For example, CB/CSC with a 2-year window went from +19,947 to −9,830, which itself shows how fragile these results are.
 
 ## Data
-- Databento CME/ICE dated-contract daily bars for CB, CSC, ZO, CL, HO, CT, CC, DC, ZR and RS.
+- Databento CME/ICE dated-contract daily bars for CB, CSC, ZO, CL, HO, CT, CC, DC, ZR and RS, weekdays only.
 - CB, CSC and ZO run 2023-01 to 2026-11-24; the other seven end on 2026-04-10.
 - The bars carry last-trade closes, not settlements. Thin back months, such as CB with a median of 14 lots a day, can have stale closes. Every spread therefore requires both legs to print on the same day.
 - Holdout: entries from 2026-05-01. Only CB, CSC and ZO have data in it.
@@ -17,27 +19,32 @@ The rule was fixed before any results:
 
 | Root | Trades 2023-01 → 2026-04 | Net (USD) | t-stat | Holdout trades | Holdout net |
 |---|---|---|---|---|---|
-| CB | 36 | +569 | 0.19 | 7 | −923 |
-| CSC | 28 | +2,288 | 0.81 | 5 | +21 |
+| CB | 36 | +794 | 0.26 | 7 | −763 |
+| CSC | 27 | +2,380 | 0.83 | 5 | +21 |
 | ZO | 7 | +42 | 0.06 | 4 | +128 |
-| CL | 37 | −12,628 | −1.42 | – | – |
-| HO | 45 | −1,352 | −0.10 | – | – |
+| CL | 34 | −6,973 | −0.94 | – | – |
+| HO | 41 | −4,790 | −0.35 | – | – |
 | CC | 38 | −7,160 | −1.43 | – | – |
 | CT | 33 | −61 | −0.03 | – | – |
-| DC | 29 | −3,263 | −1.10 | – | – |
+| DC | 25 | −3,016 | −1.32 | – | – |
 | ZR | 8 | +245 | 0.41 | – | – |
-| RS (CAD) | 24 | −348 | −0.99 | – | – |
+| RS (CAD) | 24 | −348 | −1.00 | – | – |
 
-- **Frequency is solved.** Most roots have 30–45 trades over about three years, against 1–2 for the original pairs strategy.
-- **No edge after costs.** No root is significant, and at 3-tick costs every root is negative. Sensitivity runs (next+1 contract, entry 1.5, 5- or 20-day hold) move individual roots around but do not change this conclusion. Full output is in `data/research/calendar/summary.csv`.
-- **The biggest losses were volatility-shock days.** Examples are CL K6/M6 in March–April 2026 (−8,552; CL above $100 and the front spread widening from 6 to 14) and HO J6/K6 (−7,899). Fading a term-structure dislocation while it is still widening loses money. This motivates part B.
+- **Frequency is solved.** Most roots have 25–41 trades over about three years, against 1–2 for the original pairs strategy.
+- **No edge after costs.** No root is significant, and at 3-tick costs every root is negative.
+- **The three largest losses all came during the early-2026 energy volatility shock:**
+  - HO J6/K6 short, Feb 20 → Mar 3: −8,408 (stopped out);
+  - CL K6/M6 short, Mar 30 → Apr 2: −7,132;
+  - HO K6/M6 short: −4,712.
+
+  Over that period the CL K6–M6 spread went from 0.20 (Feb 24) to 5.29 (Mar 6) and 14.88 (Apr 6), then back to 6.52 (Apr 10). Fading a term-structure dislocation while it is still widening loses money. This motivates part B.
 
 ## B. Volatility-shock event study (`vol_shock.py`)
 - A shock is a day when the near contract's return is at least 3σ of its trailing 60-day volatility.
-- **The term structure does dislocate.** On shock days the median near-minus-next spread move is 1–4 daily standard deviations: HO 3.9, CL 2.3, CT 2.0, CC 1.5.
-- **What happens next depends on the root.** Within 3 days the spread reverted in 76–79% of shocks for CL, CT and CB, and in 67% for DC. HO and CSC reverted about 45% of the time.
-- **Neither rule is robust.** Following or fading the shock for 3–5 days (net of costs) has mixed signs across roots. The largest results were HO follow-3d at +9,758 (18 events) and CL fade-3d at +4,961 (21 events). There are only 3–33 events per root, so neither result is significant.
-- **Takeaway for the deck.** Shocks create the time-structure mismatches Nour described. Which way they resolve is root-specific: energy tends to continue, while dairy and cotton tend to revert at short horizons. A tradable rule needs per-root calibration and more events than three years provide. The Bloomberg pull should extend the history.
+- **The term structure does dislocate.** On shock days the median near-minus-next spread move is 1–4 daily standard deviations: HO 4.2, CT 2.0, CL 1.6, CC 1.5.
+- **What happens next depends on the root.** Within 3 days the spread reverted in 79% of shocks for CB and CT and in 60–65% for CL and DC. CSC and HO reverted only 43–47% of the time.
+- **Neither rule is robust.** Following or fading the shock for 3–5 days (net of costs) has mixed signs across roots. The largest result was CL fade-5d at +6,722 (16 events, 53% wins). There are only 3–34 events per root, so nothing is significant.
+- **Takeaway for the deck.** Shocks create the time-structure mismatches Nour described, and the CL K6–M6 path is the clearest example. Which way they resolve, and how fast, is root-specific. A tradable rule needs per-root calibration and more events than three years provide. The Bloomberg pull extends the history to 2019.
 
 ## C. Cross-underlying beta spreads (`beta_spreads.py`)
 The rule was fixed before any results:
@@ -49,17 +56,19 @@ The rule was fixed before any results:
 
 | Pair | Window | Trades | Win rate | Net | t-stat | Holdout trades / net |
 |---|---|---|---|---|---|---|
-| CB/CSC | 1y | 15 | 0.53 | +29,983 | 0.71 | 4 / +12,089 |
-| CB/CSC | 2y | 12 | 0.67 | +19,947 | 0.46 | 3 / +20,561 |
-| CSC/ZO | 1y | 13 | 0.62 | +18,203 | 0.76 | 3 / +4,540 |
-| CSC/ZO | 2y | 9 | 0.89 | +29,067 | 1.37 | 2 / −6,915 |
-| CSC/DC | 1y | 17 | 0.53 | −11,561 | −1.40 | – |
-| CB/DC | 1y | 9 | 0.44 | −26,484 | −0.85 | – |
-| CL/HO | 1y | 21 | 0.48 | −7,363 | −0.28 | – |
+| CB/CSC | 1y | 16 | 0.62 | +29,895 | 0.74 | 4 / +11,713 |
+| CB/CSC | 2y | 11 | 0.55 | −9,830 | −0.26 | 2 / +4,589 |
+| CSC/ZO | 1y | 13 | 0.77 | +25,339 | 1.12 | 3 / +4,874 |
+| CSC/ZO | 2y | 8 | 0.88 | +24,747 | 1.08 | 2 / −5,917 |
+| CSC/DC | 1y | 16 | 0.50 | −7,844 | −1.12 | – |
+| CB/DC | 1y | 11 | 0.64 | −1,477 | −0.05 | – |
+| CL/HO | 1y | 13 | 0.46 | −20,942 | −1.19 | – |
 
-- **Shorter windows without the Johansen gate raise CB/CSC from 1 trade to 12–15.** The P&L is positive in-sample and in the holdout, but the t-stat is below 1, so this is not evidence of edge.
+- **Shorter windows without the Johansen gate raise CB/CSC from 1 trade to 11–16.** The sign flips between the 1-year and 2-year windows, so this is not evidence of edge.
+- **CSC/ZO is the most stable of the five pairs.** It is positive in both windows with t ≈ 1.1, but that is still not significant.
 - **A 3-year window is not testable yet.** The data starts in 2023, so a 3y window leaves no trading period. It needs the Bloomberg history.
 
 ## Caveats
 - **Multiple testing.** Many roots, pairs and variants were examined. Every result is reported, and none is significant.
-- **Closes are not settlements.** Thin back months, such as CB2 and ZO2, can carry stale prints. Realistic CB costs are about $490 per lot round trip (paper-trading observation), far above the 1-tick assumption.
+- **Closes are not settlements.** Thin back months, such as CB2 and ZO2, can carry stale prints. The Bloomberg pull uses PX_SETTLE. Realistic CB costs are about $490 per lot round trip (paper-trading observation), far above the 1-tick assumption.
+- **Paper trading is not strategy evidence.** Automated execution never completed: the API returned no CSC quote, and D1 was closed by hand for −82.76 (`doc/paper/d1_closeout_20261204.md`). The paper account only illustrates execution costs and frictions.

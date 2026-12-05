@@ -31,7 +31,7 @@ DATA = Path(r"C:/CU/IEOR 4511/pdf14_collection_work/data/dated_contracts/"
             r"eligible_dated_contract_bars_through_latest.csv.gz")
 # Dollar (or CAD for RS) value of a 1.0 move in the Databento quoted price.
 POINT_VALUE = {"CB": 200, "CC": 10, "CL": 1000, "CSC": 20000, "CT": 500, "DC": 2000,
-               "HO": 42000, "RS": 20, "ZO": 50, "ZR": 2000}
+               "HO": 42000, "RS": 20, "ZO": 50, "ZR": 2000, "ZC": 50}
 CURRENCY = {"RS": "CAD"}
 OOS_START = pd.Timestamp("2026-05-01")
 FEE = 2.96
@@ -49,6 +49,14 @@ class Rule:
     far_rank: int = 1  # 1 = next contract, 2 = the one after
 
 
+def load_source(bloomberg=None):
+    """Databento dated bars by default, or the values-only Bloomberg workbook."""
+    if bloomberg:
+        from bloomberg_loader import load_bloomberg
+        return load_bloomberg(bloomberg)
+    return load()
+
+
 def load(path=DATA):
     cols = ["ts_event", "raw_symbol", "close", "volume", "product_root", "min_price_increment",
             "expiration", "delivery_month"]
@@ -56,7 +64,9 @@ def load(path=DATA):
     frame["date"] = pd.to_datetime(frame.ts_event.str[:10])
     frame["expiration"] = pd.to_datetime(frame.expiration.str[:10])
     frame["delivery"] = pd.to_datetime(frame.delivery_month + "-01")
-    frame = frame[(frame.volume > 0) & frame.close.notna()]
+    # Sunday-dated bars are partial Globex evening sessions; the paper engine
+    # drops them too (drop_weekend_rows).
+    frame = frame[(frame.volume > 0) & frame.close.notna() & (frame.date.dt.weekday < 5)]
     return frame.drop(columns="ts_event").rename(columns={"product_root": "root",
                                                           "raw_symbol": "symbol",
                                                           "min_price_increment": "tick"})
@@ -158,10 +168,12 @@ def summarize(trades, label):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path("data/research/calendar"))
-    parser.add_argument("--roots", nargs="*", default=sorted(POINT_VALUE))
+    parser.add_argument("--roots", nargs="*")
+    parser.add_argument("--bloomberg", type=Path, help="values-only Bloomberg workbook")
     args = parser.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
-    bars = load()
+    bars = load_source(args.bloomberg)
+    args.roots = args.roots or sorted(set(bars.root) & set(POINT_VALUE))
     variants = {"base": Rule(), "far2": Rule(far_rank=2), "slip3": Rule(slip_ticks=3),
                 "entry1.5": Rule(entry=1.5), "hold5": Rule(max_hold=5), "hold20": Rule(max_hold=20)}
     rows, all_trades = [], []
