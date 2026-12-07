@@ -37,6 +37,13 @@ def contract_delivery(code, seen):
     return pd.Timestamp(year=year, month=month, day=1)
 
 
+def excel_date(value):
+    """Accept datetimes, ISO strings or Excel serial numbers (values-only pastes)."""
+    if isinstance(value, (int, float)):
+        return pd.Timestamp("1899-12-30") + pd.Timedelta(days=float(value))
+    return pd.Timestamp(value).normalize()
+
+
 def read_blocks(path):
     book = load_workbook(path, data_only=True, read_only=True)
     rows = []
@@ -57,7 +64,7 @@ def read_blocks(path):
                 block = dict(zip(names, values[col:col + 5]))
                 if block.get("date") is None or block.get("PX_SETTLE") in (None, "", "#N/A N/A"):
                     continue
-                rows.append(dict(root=root, tenor=tenor, date=pd.Timestamp(block["date"]),
+                rows.append(dict(root=root, tenor=tenor, date=excel_date(block["date"]),
                                  close=float(block["PX_SETTLE"]),
                                  volume=float(block.get("PX_VOLUME") or 0),
                                  open_interest=block.get("OPEN_INT"),
