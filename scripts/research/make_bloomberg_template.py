@@ -99,7 +99,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path,
                         default=Path(r"C:/CU/IEOR 4511/bloomberg_pull_20261207/p010_bloomberg_pull.xlsx"))
+    parser.add_argument("--start", default=START, help="BDH start date, e.g. 2021-01-01 for a lighter pull")
     args = parser.parse_args(argv)
+    globals()["START"] = args.start
     args.out.parent.mkdir(parents=True, exist_ok=True)
     book = Workbook()
     readme(book)
