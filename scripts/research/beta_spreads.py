@@ -12,8 +12,8 @@ For each pair (A, B):
   * cost per leg per side: SLIP_TICKS ticks plus the $2.96 fee, as a
     fraction of contract value.
 
-No Johansen gate. Windows: 252 and 504 days. A 756-day (3-year) window
-needs history before 2023, which this dataset does not have.
+No Johansen gate. Windows: 252, 504 and 756 days. The 756-day (3-year) window
+needs history before 2023: Databento runs return no trades, Bloomberg runs do.
 """
 
 from __future__ import annotations
@@ -105,7 +105,7 @@ def main(argv=None):
     indexes = {root: index_series(bars, root) for root in {r for pair in pairs for r in pair}}
     rows, all_trades = [], []
     for a, b in pairs:
-        for window in (252, 504):
+        for window in (252, 504, 756):
             trades = run_pair(indexes[a], indexes[b], window)
             label = dict(pair=f"{a}/{b}", window=window)
             if trades.empty:

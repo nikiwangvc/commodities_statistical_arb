@@ -18,6 +18,8 @@ from openpyxl import load_workbook
 MONTHS = "FGHJKMNQUVXZ"
 TICKS = {"CB": 0.025, "CSC": 0.001, "DC": 0.01, "ZO": 0.25, "CL": 0.01, "HO": 0.0001,
          "ZC": 0.25, "CT": 0.01, "CC": 1.0, "ZR": 0.005, "RS": 0.1}
+# Bloomberg quotes HO in cents/gal; this project (Databento, POINT_VALUE) uses $/gal.
+PRICE_SCALE = {"HO": 0.01}
 CONTRACT = re.compile(r"^(?P<prefix>[A-Z ]+?)(?P<month>[FGHJKMNQUVXZ])(?P<year>\d{1,2})(?:\s+(?:Comdty))?$")
 
 
@@ -81,5 +83,6 @@ def load_bloomberg(path):
     # A contract still front-month on the last date has not expired yet.
     front_last = front_last[front_last < raw.date.max()]
     raw["expiration"] = raw.symbol.map(front_last).fillna(raw.delivery + pd.offsets.MonthEnd(1))
+    raw["close"] = raw.close * raw.root.map(PRICE_SCALE).fillna(1.0)
     raw["tick"] = raw.root.map(TICKS)
     return raw[["date", "symbol", "close", "volume", "root", "tick", "expiration", "delivery", "tenor"]]

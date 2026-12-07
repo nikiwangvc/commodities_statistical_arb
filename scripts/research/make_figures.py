@@ -21,6 +21,7 @@ import calendar_spreads as cs
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS = ROOT / "data/research"
 OUT = ROOT / "doc/research/figures"
+SOURCE = "Databento daily closes, 2023-01 → latest"
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
 INK, INK2, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 
@@ -62,7 +63,7 @@ def cl_shock(bars):
                 f"fade rule: short spread\n{entry:%b %d} → {exit_:%b %d}\nnet {trade.net:+,.0f} USD",
                 fontsize=9, color=INK, ha="right", va="top")
     ax.set_title("WTI crude: May–June 2026 calendar spread during the early-2026 shock")
-    ax.text(0, 1.02, "CLK6 − CLM6, USD/bbl, daily close. Orange dots: near-contract move ≥ 3σ of trailing 60-day vol.",
+    ax.text(0, 1.02, f"CLK6 − CLM6, USD/bbl. {SOURCE}. Orange dots: near-contract move ≥ 3σ of trailing 60-day vol.",
             transform=ax.transAxes, fontsize=9.5, color=INK2)
     ax.set_ylabel("Spread (USD/bbl)")
     save(fig, "fig1_cl_shock_term_structure.png")
@@ -93,8 +94,8 @@ def trade_counts():
     handles = [plt.Rectangle((0, 0), 1, 1, color=c) for c in colors.values()]
     ax.legend(handles, colors.keys(), frameon=False, loc="upper right", fontsize=9.5)
     ax.set_title("More trades: spreads Nour suggested vs the original pairs rule")
-    ax.text(0, 1.02, "Original: 2023-11 → 2026-04. Calendar: 2023-01 → latest data. Beta 1y: signals from 2024-09. "
-            "Counts, not profits.", transform=ax.transAxes, fontsize=9.5, color=INK2)
+    ax.text(0, 1.02, f"Original: 2023-11 → 2026-04. Spreads: {SOURCE}. Counts, not profits.",
+            transform=ax.transAxes, fontsize=9.5, color=INK2)
     save(fig, "fig2_trade_counts.png")
 
 
@@ -112,8 +113,8 @@ def reversion():
     ax.grid(axis="y", visible=False)
     ax.set_xlabel("Share of shocks where the near − next spread reverted within 3 days (%)")
     ax.set_title("After a volatility shock, does the term structure snap back?")
-    ax.text(0, 1.02, "Shock: near-contract daily move ≥ 3σ of trailing 60-day vol. 2023-01 → latest data, "
-            "Databento daily closes.", transform=ax.transAxes, fontsize=9.5, color=INK2)
+    ax.text(0, 1.02, f"Shock: near-contract daily move ≥ 3σ of trailing 60-day vol. {SOURCE}.",
+            transform=ax.transAxes, fontsize=9.5, color=INK2)
     save(fig, "fig3_shock_reversion.png")
 
 
@@ -122,21 +123,33 @@ def rolling_beta(bars):
     joint = a.add_suffix("_a").join(b.add_suffix("_b"), how="inner").dropna()
     la, lb = joint.ret_a.cumsum(), joint.ret_b.cumsum()
     fig, ax = plt.subplots(figsize=(10, 4.8))
-    for window, color, label in ((252, BLUE, "1-year window"), (504, ORANGE, "2-year window")):
+    for window, color, label in ((252, BLUE, "1-year window"), (504, ORANGE, "2-year window"),
+                                 (756, AQUA, "3-year window")):
+        if len(joint) <= window:
+            continue
         betas = pd.Series({joint.index[i]: np.polyfit(lb.iloc[i - window + 1:i + 1], la.iloc[i - window + 1:i + 1], 1)[0]
                            for i in range(window, len(joint))})
-        ax.plot(betas.index, betas.values, color=color, linewidth=2)
-        ax.annotate(f"{label}: {betas.iloc[-1]:.2f}", (betas.index[-1], betas.iloc[-1]),
-                    xytext=(6, 0), textcoords="offset points", va="center", fontsize=10, color=INK)
+        ax.plot(betas.index, betas.values, color=color, linewidth=2, label=f"{label} (latest {betas.iloc[-1]:.2f})")
+    ax.legend(frameon=False, loc="upper left", fontsize=10)
     ax.set_ylabel("Beta of log CB on log CSC")
     ax.set_title("CB/CSC hedge ratio is not stable: rolling beta by window")
-    ax.text(0, 1.02, "OLS on roll-safe log price indexes of the active near contract, daily.",
+    ax.text(0, 1.02, f"OLS on roll-safe log price indexes of the active near contract. {SOURCE}.",
             transform=ax.transAxes, fontsize=9.5, color=INK2)
     save(fig, "fig4_cb_csc_rolling_beta.png")
 
 
-def main():
-    bars = cs.load()
+def main(argv=None):
+    import argparse
+    global RESULTS, OUT, SOURCE
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bloomberg", type=Path, help="values-only Bloomberg workbook")
+    parser.add_argument("--results", type=Path, default=RESULTS)
+    parser.add_argument("--out", type=Path, default=OUT)
+    args = parser.parse_args(argv)
+    RESULTS, OUT = args.results, args.out
+    if args.bloomberg:
+        SOURCE = "Bloomberg settlements, 2019-01 → 2026-12"
+    bars = cs.load_source(args.bloomberg)
     cl_shock(bars)
     trade_counts()
     reversion()
