@@ -1,0 +1,3 @@
+symbol,source,days_matched,of_days,median_abs_diff_pct,p95_abs_diff_pct,max_abs_diff_pct,daily_return_corr
+CT,"Bloomberg settlement, same contract",765,798,0.06094773731526448,0.22916989196356088,0.411522633744843,0.9938715108669404
+ZO,"WRDS settlement, same contract month",419,580,0.20935101186322358,0.8065058463674424,2.6203966005665658,0.9591699444888055

@@ -1,0 +1,63 @@
+{
+ "CT": {
+  "all_checks_passed": true,
+  "rows": 798,
+  "start": "2023-01-04",
+  "end": "2026-04-10",
+  "source_contracts": 15,
+  "changes_including_initialization": 15,
+  "excluded_source_dates": 23,
+  "rolls": 14,
+  "reasons": {
+   "previous_utc_day_volume": 14,
+   "initialize_from_prior_information": 1
+  },
+  "factor_end": 0.8342826340479584,
+  "median_front_volume": 20095.5,
+  "p10_front_volume": 13800.0,
+  "excluded": {
+   "missing_selected_front_bar": 22,
+   "no_eligible_contract_with_prior_history": 1
+  }
+ },
+ "ZO": {
+  "all_checks_passed": true,
+  "rows": 820,
+  "start": "2023-01-04",
+  "end": "2026-04-10",
+  "source_contracts": 17,
+  "changes_including_initialization": 17,
+  "excluded_source_dates": 1,
+  "rolls": 16,
+  "reasons": {
+   "previous_utc_day_volume": 16,
+   "initialize_from_prior_information": 1
+  },
+  "factor_end": 1.0037497361630359,
+  "median_front_volume": 345.0,
+  "p10_front_volume": 168.8,
+  "excluded": {
+   "no_eligible_contract_with_prior_history": 1
+  }
+ },
+ "ZR": {
+  "all_checks_passed": true,
+  "rows": 820,
+  "start": "2023-01-04",
+  "end": "2026-04-10",
+  "source_contracts": 21,
+  "changes_including_initialization": 21,
+  "excluded_source_dates": 1,
+  "rolls": 20,
+  "reasons": {
+   "previous_utc_day_volume": 20,
+   "initialize_from_prior_information": 1
+  },
+  "factor_end": 1.1053644350686256,
+  "median_front_volume": 511.5,
+  "p10_front_volume": 285.9,
+  "excluded": {
+   "no_eligible_contract_with_prior_history": 1
+  }
+ }
+}

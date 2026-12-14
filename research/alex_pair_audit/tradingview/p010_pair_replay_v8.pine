@@ -1,0 +1,381 @@
+//@version=5
+// p010 pair replay, version 8 (same trading logic as versions 4 to 7; display only: BUY, SELL and EXIT tags in the z-score view, Account table placed away from the trade labels).
+// Rules: estimation on 200 bars, re-estimated every 50 bars when flat; entry when |z| comes back inside 2; exit at 0.5;
+// stop at 4; 40-bar limit; orders decided at a close and filled at the next close; 5% of the account at risk,
+// sized on the real distance to the stop; gross exposure capped; $2 and one tick per contract and fill.
+// Hedge ratio: regression of log A on log B with the built-in correlation and standard deviation (or fixed at 1).
+// Gate: Engle-Granger test (Dickey-Fuller statistic on the spread) and half-life filter, on each estimation window.
+// Data: continuous futures, back-adjusted, settlement as close. Use a daily chart on leg A.
+// Add the script twice: one pane on "Account", one pane on "Z-score".
+indicator("p010 pair replay", shorttitle = "p010 pair", overlay = false, max_bars_back = 500, max_labels_count = 200, precision = 0)
+
+view    = input.string("Account", "Pane shows", options = ["Account", "Z-score"], display = display.none)
+pairSel = input.string("CL/HO", "Pair", options = ["CL/HO", "GC/GC2", "HO/HO2", "ZS/ZW", "ZO/ZR", "CT/ZO", "CSC/ZO", "DA/ZO", "CB/CSC", "CB/ZO", "Custom"], display = display.none)
+bigText = input.bool(false, "Large table text")
+tblPos  = input.string("Auto", "Table position", options = ["Auto", "Top right", "Top left", "Bottom right", "Bottom left", "Hidden"], display = display.none)
+symAin  = input.symbol("NYMEX:CL1!", "Custom only. Leg A, continuous future", display = display.none)
+symBin  = input.symbol("NYMEX:HO1!", "Custom only. Leg B, continuous future", display = display.none)
+pvAin   = input.float(1000.0, "Custom only. Leg A: dollars for 1.00 of price", display = display.none)
+pvBin   = input.float(42000.0, "Custom only. Leg B: dollars for 1.00 of price", display = display.none)
+costAin = input.float(12.0, "Custom only. Leg A: cost per contract and fill, dollars", display = display.none)
+costBin = input.float(6.2, "Custom only. Leg B: cost per contract and fill, dollars", display = display.none)
+fixBin  = input.float(0.0, "Custom only. Hedge ratio: 0 = regression of A on B; 1 = fixed at 1", display = display.none)
+account = input.float(10000000.0, "Mock account in dollars", display = display.none)
+riskPct = input.float(5.0, "Risk per trade, % of the account", display = display.none)
+maxLev  = input.float(4.0, "Largest gross exposure, times the account", display = display.none)
+lenIS   = input.int(200, "Estimation window, bars", display = display.none)
+lenOOS  = input.int(50, "Re-estimate every, bars", display = display.none)
+zEntry  = input.float(2.0, "Entry: |z| comes back inside", display = display.none)
+zExit   = input.float(0.5, "Exit: |z| at or below", display = display.none)
+zStop   = input.float(4.0, "Stop: |z| at or above", display = display.none)
+maxHold = input.int(40, "Longest holding period, bars", display = display.none)
+startY  = input.int(2023, "Start of the backtest: year", display = display.none)
+startM  = input.int(11, "Start of the backtest: month", display = display.none)
+startD  = input.int(20, "Start of the backtest: day", display = display.none)
+winLen  = input.int(10, "Window to compare, bars", display = display.none)
+useGate = input.bool(true, "Cointegration gate on each estimation window")
+egCrit  = input.float(-3.34, "Gate: test statistic must be below", display = display.none)
+maxHL   = input.float(15.0, "Gate: half-life at most, bars", display = display.none)
+
+// Presets: contract, dollars for 1.00 of price, cost per contract and fill ($2 and one tick), hedge ratio (1 = calendar pair)
+string symA = switch pairSel
+    "CL/HO" => "NYMEX:CL1!"
+    "GC/GC2" => "COMEX:GC1!"
+    "HO/HO2" => "NYMEX:HO1!"
+    "ZS/ZW" => "CBOT:ZS1!"
+    "ZO/ZR" => "CBOT:ZO1!"
+    "CT/ZO" => "ICEUS:CT1!"
+    "CSC/ZO" => "CME:CSC1!"
+    "DA/ZO" => "CME:DC1!"
+    "CB/CSC" => "CME:CB1!"
+    "CB/ZO" => "CME:CB1!"
+    => symAin
+string symB = switch pairSel
+    "CL/HO" => "NYMEX:HO1!"
+    "GC/GC2" => "COMEX:GC2!"
+    "HO/HO2" => "NYMEX:HO2!"
+    "ZS/ZW" => "CBOT:ZW1!"
+    "ZO/ZR" => "CBOT:ZR1!"
+    "CT/ZO" => "CBOT:ZO1!"
+    "CSC/ZO" => "CBOT:ZO1!"
+    "DA/ZO" => "CBOT:ZO1!"
+    "CB/CSC" => "CME:CSC1!"
+    "CB/ZO" => "CBOT:ZO1!"
+    => symBin
+float pvA = switch pairSel
+    "CL/HO" => 1000.0
+    "GC/GC2" => 100.0
+    "HO/HO2" => 42000.0
+    "ZS/ZW" => 50.0
+    "ZO/ZR" => 50.0
+    "CT/ZO" => 500.0
+    "CSC/ZO" => 20000.0
+    "DA/ZO" => 2000.0
+    "CB/CSC" => 200.0
+    "CB/ZO" => 200.0
+    => pvAin
+float pvB = switch pairSel
+    "CL/HO" => 42000.0
+    "GC/GC2" => 100.0
+    "HO/HO2" => 42000.0
+    "ZS/ZW" => 50.0
+    "ZO/ZR" => 2000.0
+    "CT/ZO" => 50.0
+    "CSC/ZO" => 50.0
+    "DA/ZO" => 50.0
+    "CB/CSC" => 20000.0
+    "CB/ZO" => 50.0
+    => pvBin
+float costA = switch pairSel
+    "CL/HO" => 12.0
+    "GC/GC2" => 12.0
+    "HO/HO2" => 6.2
+    "ZS/ZW" => 14.5
+    "ZO/ZR" => 14.5
+    "CT/ZO" => 7.0
+    "CSC/ZO" => 22.0
+    "DA/ZO" => 22.0
+    "CB/CSC" => 7.0
+    "CB/ZO" => 7.0
+    => costAin
+float costB = switch pairSel
+    "CL/HO" => 6.2
+    "GC/GC2" => 12.0
+    "HO/HO2" => 6.2
+    "ZS/ZW" => 14.5
+    "ZO/ZR" => 12.0
+    "CT/ZO" => 14.5
+    "CSC/ZO" => 14.5
+    "DA/ZO" => 14.5
+    "CB/CSC" => 22.0
+    "CB/ZO" => 14.5
+    => costBin
+float fixBeta = switch pairSel
+    "CL/HO" => 0.0
+    "GC/GC2" => 1.0
+    "HO/HO2" => 1.0
+    "ZS/ZW" => 0.0
+    "ZO/ZR" => 0.0
+    "CT/ZO" => 0.0
+    "CSC/ZO" => 0.0
+    "DA/ZO" => 0.0
+    "CB/CSC" => 0.0
+    "CB/ZO" => 0.0
+    => fixBin
+
+if not timeframe.isdaily
+    runtime.error("Set the chart interval to 1 day (D).")
+
+bool showAcc = view == "Account"
+int startT = timestamp("UTC", startY, startM, startD, 0, 0)
+
+pct(float x) => na(x) ? "n/a" : str.tostring(x * 100.0, "#0.00") + "%"
+usd(float x) => na(x) ? "n/a" : (x < 0 ? "-$" : "$") + str.tostring(math.abs(x), "#,##0")
+gain(float x) => na(x) ? "n/a" : (x < 0 ? "-$" : "+$") + str.tostring(math.abs(x), "#,##0")
+fmtDay(int t) => na(t) ? "n/a" : str.format_time(t, "yyyy-MM-dd", "UTC")
+shortName(string s) =>
+    string[] parts = str.split(s, ":")
+    array.get(parts, array.size(parts) - 1)
+
+string tkA = shortName(symA)
+string tkB = shortName(symB)
+
+tA = ticker.modify(symA, backadjustment = backadjustment.on, settlement_as_close = settlement_as_close.on)
+tB = ticker.modify(symB, backadjustment = backadjustment.on, settlement_as_close = settlement_as_close.on)
+pa = request.security(tA, "D", close)
+pb = request.security(tB, "D", close)
+la = math.log(pa)
+lb = math.log(pb)
+cAB = ta.correlation(la, lb, lenIS)
+sA  = ta.stdev(la, lenIS)
+sB  = ta.stdev(lb, lenIS)
+
+var float beta = na
+var float mu = na
+var float sd = na
+var int since = 1000000
+var int dir = 0
+var int pend = 0
+var int pendDir = 0
+var float qa = 0.0
+var float qb = 0.0
+var int held = 0
+var float equity = account
+var float prevZ = na
+var float tradePnl = 0.0
+var int nTrades = 0
+var int nWins = 0
+var float lastPnl = na
+var int lastEntry = na
+var int lastExit = na
+var float sumR = 0.0
+var float sumR2 = 0.0
+var int nR = 0
+var float[] wins = array.new_float(0)
+var bool okWin = false
+var int nEst = 0
+var int nPass = 0
+
+float e0 = equity[winLen]
+int t0 = time[winLen]
+bool ok = not na(pa) and not na(pb) and pa > 0 and pb > 0 and not na(pa[1]) and not na(pb[1])
+bool live = ok and time >= startT
+float z = na
+bool opened = false
+bool closed = false
+int exitDir = 0
+
+if ok
+    // 1. Profit of the day on the position held since the previous close
+    float dayPnl = 0.0
+    if dir != 0
+        dayPnl := dir * (qa * pvA * (pa - pa[1]) - qb * pvB * (pb - pb[1]))
+
+    // 2. Orders decided at the previous close are filled at this close
+    bool doExit = pend == 2
+    bool doEntry = pend == 1
+    bool holding = pend == 0 and dir != 0
+    float fees = qa * costA + qb * costB
+    if doExit
+        dayPnl -= fees
+        tradePnl += dayPnl
+        nTrades += 1
+        if tradePnl > 0
+            nWins += 1
+        lastPnl := tradePnl
+        lastExit := time_tradingday
+        closed := true
+        exitDir := dir
+        dir := 0
+        pend := 0
+    if doEntry
+        dayPnl -= fees
+        tradePnl := -fees
+        held := 0
+        lastEntry := time_tradingday
+        opened := true
+        dir := pendDir
+        pend := 0
+    if holding
+        tradePnl += dayPnl
+
+    // 3. Mock account, daily returns, and the 10-bar windows
+    float before = equity
+    equity += dayPnl
+    if live
+        float r = dayPnl / before
+        sumR += r
+        sumR2 += r * r
+        nR += 1
+        if not na(e0) and t0 >= startT
+            array.push(wins, equity / e0 - 1.0)
+
+    // 4. Estimation: every lenOOS bars, and only when flat
+    bool estimate = dir == 0 and pend == 0 and not na(cAB) and sB > 0 and (na(beta) or since >= lenOOS)
+    if estimate
+        beta := fixBeta > 0 ? fixBeta : cAB * sA / sB
+        float m = 0.0
+        float m2 = 0.0
+        for i = 0 to lenIS - 1
+            float s = la[i] - beta * lb[i]
+            m += s
+            m2 += s * s
+        mu := m / lenIS
+        sd := math.sqrt(math.max(m2 / lenIS - mu * mu, 0.0))
+        since := 0
+        // Gate: regress (s[t] - s[t-1]) on s[t-1] over the window; t-statistic of the slope, and half-life
+        float sx = 0.0
+        float sy = 0.0
+        float sxx = 0.0
+        float sxy = 0.0
+        float syy = 0.0
+        for i = 0 to lenIS - 2
+            float cur = la[i] - beta * lb[i]
+            float prv = la[i + 1] - beta * lb[i + 1]
+            float dlt = cur - prv
+            sx += prv
+            sy += dlt
+            sxx += prv * prv
+            sxy += prv * dlt
+            syy += dlt * dlt
+        float nn = lenIS - 1.0
+        float den = nn * sxx - sx * sx
+        float bb = den != 0 ? (nn * sxy - sx * sy) / den : na
+        float aa = (sy - bb * sx) / nn
+        float sse = syy - aa * sy - bb * sxy
+        float sxc = sxx - sx * sx / nn
+        float tEG = sxc > 0 and sse > 0 ? bb / math.sqrt(sse / (nn - 2.0) / sxc) : na
+        float hl = bb < 0 and bb > -1 ? -math.log(2.0) / math.log(1.0 + bb) : na
+        bool passed = not na(tEG) and tEG < egCrit and not na(hl) and hl <= maxHL
+        okWin := not useGate or passed
+        if live
+            nEst += 1
+            if passed
+                nPass += 1
+    if not estimate
+        since += 1
+
+    // 5. Signal
+    if not na(beta) and beta > 0 and sd > 0
+        z := (la - beta * lb - mu) / sd
+
+    // 6. Decisions at this close, filled at the next close
+    bool canAct = pend == 0 and live
+    bool inPos = dir != 0
+    if canAct and inPos
+        held += 1
+        if na(z) or math.abs(z) <= zExit or math.abs(z) >= zStop or held >= maxHold
+            pend := 2
+    if canAct and not inPos and okWin and not na(z) and not na(prevZ) and math.abs(prevZ) >= zEntry and math.abs(z) < zEntry and math.abs(z) > zExit
+        float n = math.min(riskPct / 100.0 * equity / (sd * (zStop - math.abs(z))), maxLev * equity / (1.0 + beta))
+        qa := math.round(n / (pa * pvA))
+        qb := math.round(n * beta / (pb * pvB))
+        if qa >= 1 and qb >= 1
+            pend := 1
+            pendDir := z > 0 ? -1 : 1
+    prevZ := z
+
+    // 7. Labels on the fills, Account view only: entry above and to the left, exit below and to the right
+    float yLab = equity
+    if showAcc and opened
+        label.new(bar_index, yLab, dir == 1 ? "BUY " + tkA + "\nSELL " + tkB : "SELL " + tkA + "\nBUY " + tkB, color = dir == 1 ? color.new(#1B9E5A, 0) : color.new(#D64545, 0), style = label.style_label_lower_right, textcolor = color.white, size = size.normal)
+    if showAcc and closed
+        label.new(bar_index, yLab, "EXIT " + gain(lastPnl), color = color.new(#444444, 0), style = label.style_label_upper_left, textcolor = color.white, size = size.normal)
+
+// Pane: mock account, or z-score with its bands (red: entry at 2, green: exit at 0.5, grey: stop at 4)
+plot(showAcc ? equity : na, "Mock account, dollars", color = color.new(#257DE0, 0), linewidth = 2, display = display.pane)
+plot(showAcc ? na : z, "z-score of the spread", color = color.new(#257DE0, 0), linewidth = 2, display = display.pane)
+plot(showAcc ? na : zEntry, "Entry band, upper", color = color.new(#D64545, 0), display = display.pane)
+plot(showAcc ? na : -zEntry, "Entry band, lower", color = color.new(#D64545, 0), display = display.pane)
+plot(showAcc ? na : zExit, "Exit band, upper", color = color.new(#1B9E5A, 0), display = display.pane)
+plot(showAcc ? na : -zExit, "Exit band, lower", color = color.new(#1B9E5A, 0), display = display.pane)
+plot(showAcc ? na : zStop, "Stop band, upper", color = color.new(#444444, 0), display = display.pane)
+plot(showAcc ? na : -zStop, "Stop band, lower", color = color.new(#444444, 0), display = display.pane)
+plot(showAcc ? na : zStop + 3.0, "Headroom for the table", color = color.new(color.white, 100), display = display.pane)
+plot(showAcc ? na : -zStop - 3.0, "Room for the tags", color = color.new(color.white, 100), display = display.pane)
+plotshape(not showAcc and opened and dir == 1, "Buy leg A, sell leg B", shape.labelup, location.bottom, color.new(#1B9E5A, 0), text = "BUY", textcolor = color.white, size = size.small, display = display.pane)
+plotshape(not showAcc and opened and dir == -1, "Sell leg A, buy leg B", shape.labelup, location.bottom, color.new(#D64545, 0), text = "SELL", textcolor = color.white, size = size.small, display = display.pane)
+plotshape(not showAcc and closed, "Exit", shape.labelup, location.bottom, color.new(#444444, 0), text = "EXIT", textcolor = color.white, size = size.small, display = display.pane)
+bgcolor(dir != 0 ? color.new(#257DE0, 82) : na, title = "In a position")
+bgcolor(not showAcc and okWin and dir == 0 ? color.new(#1B9E5A, 90) : na, title = "Gate open: entries allowed")
+bgcolor(last_bar_index - bar_index < winLen ? color.new(#F2B705, 80) : na, title = "Last 10 bars")
+
+// Price chart of leg A: where leg A was bought or sold, and where the pair was closed (drawn by the Account pane only)
+plotshape(showAcc and opened and dir == 1, "Buy leg A", shape.labelup, location.belowbar, color.new(#1B9E5A, 0), text = "BUY", textcolor = color.white, size = size.small, display = display.pane, force_overlay = true)
+plotshape(showAcc and opened and dir == -1, "Sell leg A", shape.labeldown, location.abovebar, color.new(#D64545, 0), text = "SELL", textcolor = color.white, size = size.small, display = display.pane, force_overlay = true)
+plotshape(showAcc and closed and exitDir == 1, "Exit of a long", shape.xcross, location.abovebar, color.new(#444444, 0), text = "EXIT", textcolor = color.new(#444444, 0), size = size.small, display = display.pane, force_overlay = true)
+plotshape(showAcc and closed and exitDir == -1, "Exit of a short", shape.xcross, location.belowbar, color.new(#444444, 0), text = "EXIT", textcolor = color.new(#444444, 0), size = size.small, display = display.pane, force_overlay = true)
+
+// Table. Account view: five short rows at the bottom right. Z-score view: two thin rows at the top right, clear of the curve.
+var table tb = na
+kv(int c, int i, string a, string b) =>
+    table.cell(tb, c, i, a, text_halign = text.align_left, text_color = color.new(#555555, 0), text_size = bigText ? size.large : size.normal)
+    table.cell(tb, c + 1, i, b, text_halign = text.align_left, text_color = color.black, text_size = bigText ? size.large : size.normal)
+
+if barstate.islast and tblPos != "Hidden"
+    // Account view: the trade labels sit to the right of the trades, so the table goes to the left, where the curve is not
+    string posAuto = showAcc ? (equity >= account ? position.top_left : position.bottom_left) : position.top_right
+    string posTbl = switch tblPos
+        "Top right" => position.top_right
+        "Top left" => position.top_left
+        "Bottom right" => position.bottom_right
+        "Bottom left" => position.bottom_left
+        => posAuto
+    if na(tb)
+        tb := table.new(posTbl, 6, 5, bgcolor = color.new(color.white, 0), frame_color = color.gray, frame_width = 1, border_color = color.new(color.gray, 60), border_width = 1)
+    float mean = nR > 0 ? sumR / nR : na
+    float sdev = nR > 1 ? math.sqrt(math.max(sumR2 / nR - mean * mean, 0.0)) : na
+    float sharpe = sdev > 0 ? mean / sdev * math.sqrt(252.0) : na
+    float tstat = sdev > 0 ? mean / sdev * math.sqrt(nR) : na
+    int nW = array.size(wins)
+    float lo = nW > 0 ? array.percentile_linear_interpolation(wins, 2.5) : na
+    float hi = nW > 0 ? array.percentile_linear_interpolation(wins, 97.5) : na
+    float flat = 0.0
+    if nW > 0
+        for i = 0 to nW - 1
+            if array.get(wins, i) == 0.0
+                flat += 1.0
+    float zMax = 0.0
+    for i = 0 to winLen - 1
+        if not na(z[i])
+            zMax := math.max(zMax, math.abs(z[i]))
+    string pos = dir == 0 ? "flat" : (dir == 1 ? "long " + tkA + ", short " + tkB : "short " + tkA + ", long " + tkB)
+    string shTxt = na(sharpe) ? "n/a" : str.tostring(sharpe, "#0.00")
+    string tTxt = na(tstat) ? "n/a" : str.tostring(tstat, "#0.0")
+    string noPos = nW > 0 ? pct(flat / nW) : "n/a"
+    if showAcc
+        kv(0, 0, "Pair", tkA + " against " + tkB)
+        kv(2, 0, "Period", fmtDay(startT) + " to " + fmtDay(time_tradingday))
+        kv(0, 1, "Total return", pct(equity / account - 1.0) + " on " + usd(account))
+        kv(2, 1, "Trades", str.tostring(nTrades) + " (" + str.tostring(nWins) + " won)")
+        kv(0, 2, "Sharpe ratio", shTxt)
+        kv(2, 2, "t-statistic", tTxt)
+        kv(0, 3, "Last " + str.tostring(winLen) + " bars", gain(equity - e0) + " (" + pct(equity / e0 - 1.0) + ")")
+        kv(2, 3, "Position now", pos)
+    if not showAcc
+        kv(0, 0, "z-score today", str.tostring(z, "#0.00"))
+        kv(2, 0, "Largest |z|, last " + str.tostring(winLen) + " bars", str.tostring(zMax, "#0.00") + " (entry at 2)")
+        kv(4, 0, "Gate now", okWin ? "open" : "closed: no entry")
+        string legend = "Red: entry at 2.  Green: exit at 0.5.  Grey: stop at 4.  BUY and SELL refer to leg A.  Gate passed in " + str.tostring(nPass) + " of " + str.tostring(nEst) + " windows.  Hedge ratio " + str.tostring(beta, "#0.000") + ".  No position in " + noPos + " of " + str.tostring(winLen) + "-bar windows."
+        table.cell(tb, 0, 1, legend, text_halign = text.align_left, text_color = color.new(#555555, 0), text_size = size.small)
+        table.merge_cells(tb, 0, 1, 5, 1)

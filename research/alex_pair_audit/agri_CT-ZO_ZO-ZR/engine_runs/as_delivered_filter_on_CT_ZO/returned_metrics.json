@@ -1,0 +1,35 @@
+{
+ "start": "2023-02-03",
+ "end": "2026-04-10",
+ "n_days": 777,
+ "total_return": -0.066077,
+ "cagr": -0.021955,
+ "ann_vol": 0.021045,
+ "sharpe": -1.0442,
+ "sortino": -0.1797,
+ "max_drawdown": -0.071255,
+ "calmar": -0.3081,
+ "n_trades": 1,
+ "n_win": 0,
+ "n_loss": 1,
+ "win_rate": 0.0,
+ "avg_win": 0.0,
+ "avg_loss": -660049.65,
+ "profit_factor": 0.0,
+ "avg_holding_days": 19.0,
+ "nt_stats_returns": {
+  "Returns Volatility (252 days)": 0.05396804649901557,
+  "Average (Return)": -0.00017528422574568928,
+  "Average Loss (Return)": -0.03304107655306243,
+  "Average Win (Return)": NaN,
+  "Sharpe Ratio (252 days)": -0.8184773723228881,
+  "Sortino Ratio (252 days)": -0.8184749847897879,
+  "Profit Factor": 0.0,
+  "Risk Return Ratio": -0.05155922811666624
+ },
+ "nt_stats_general": {
+  "Long Ratio": 0.5
+ },
+ "lag_name": "CT_ZO",
+ "assets": "CT/ZO"
+}

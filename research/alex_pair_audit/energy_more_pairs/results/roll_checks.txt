@@ -1,0 +1,14 @@
+holidays detected (US energy): 59
+HO: rule-based roll days=73 data-detected=180 both=59 rule-only=['2021-01-01', '2021-02-01', '2021-05-31', '2022-03-01', '2023-01-02', '2023-07-03', '2024-01-01', '2024-03-29', '2024-06-03', '2024-09-02'] detected-only=['2020-01-02', '2020-01-06', '2020-01-24', '2020-01-29', '2020-01-30', '2020-01-31', '2020-02-18', '2020-02-24', '2020-02-26', '2020-03-05']
+HO largest 1-day |log return| inside a rebuilt contract: [(0.248, 'HOJ22', '2022-03-09'), (0.215, 'HOK22', '2022-03-09'), (0.2, 'HOK20', '2020-04-21'), (0.181, 'HOM22', '2022-03-09')] n contracts 85
+XB: rule-based roll days=73 data-detected=75 both=64 rule-only=['2021-01-01', '2021-05-31', '2023-01-02', '2024-01-01', '2024-03-29', '2024-09-02', '2025-01-01', '2025-09-01', '2026-01-01'] detected-only=['2020-01-02', '2020-03-25', '2021-01-04', '2021-06-01', '2023-01-03', '2024-01-02', '2024-04-01', '2024-09-03', '2025-01-02', '2025-09-02']
+XB largest 1-day |log return| inside a rebuilt contract: [(0.385, 'XBJ20', '2020-03-23'), (0.27, 'XBK20', '2020-04-21'), (0.249, 'XBM20', '2020-03-16'), (0.231, 'XBN20', '2020-03-16')] n contracts 85
+CL: rule-based roll days=73 data-detected=447 both=58 rule-only=['2020-01-22', '2020-10-21', '2020-12-22', '2021-03-23', '2022-03-23', '2022-09-21', '2023-01-23', '2023-02-22', '2023-04-21', '2024-02-21'] detected-only=['2020-01-03', '2020-01-16', '2020-02-12', '2020-02-14', '2020-02-19', '2020-02-20', '2020-03-02', '2020-03-03', '2020-03-09', '2020-03-11']
+CL largest 1-day |log return| inside a rebuilt contract: [(0.569, 'CLM20', '2020-04-21'), (0.341, 'CLN20', '2020-04-21'), (0.282, 'CLJ20', '2020-03-09'), (0.277, 'CLQ20', '2020-04-21')] n contracts 84
+CO: rule-based roll days=73 data-detected=469 both=58 rule-only=['2020-03-02', '2020-07-01', '2020-08-03', '2020-09-01', '2021-01-01', '2021-07-01', '2022-01-03', '2022-03-01', '2023-01-02', '2024-01-01'] detected-only=['2020-01-02', '2020-01-07', '2020-01-08', '2020-01-09', '2020-01-21', '2020-01-27', '2020-01-30', '2020-02-05', '2020-02-11', '2020-02-12']
+CO largest 1-day |log return| inside a rebuilt contract: [(0.28, 'COM20', '2020-04-21'), (0.276, 'COK20', '2020-03-09'), (0.247, 'CON20', '2020-03-09'), (0.236, 'COQ20', '2020-03-09')] n contracts 85
+HO: 73 roll events {'volume': 73} front rows 1539 2020-01-02 2026-02-13 largest 1-day |log return| of the adjusted front: 0.2475
+XB: 73 roll events {'volume': 73} front rows 1539 2020-01-02 2026-02-13 largest 1-day |log return| of the adjusted front: 0.265
+CL: 73 roll events {'time+volume': 37, 'time': 27, 'volume': 9} front rows 1539 2020-01-02 2026-02-13 largest 1-day |log return| of the adjusted front: 0.5686
+CO: 73 roll events {'volume': 68, 'time+volume': 5} front rows 1539 2020-01-02 2026-02-13 largest 1-day |log return| of the adjusted front: 0.2798
+done

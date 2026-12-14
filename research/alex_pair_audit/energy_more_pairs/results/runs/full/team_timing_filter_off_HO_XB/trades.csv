@@ -1,0 +1,5 @@
+entry_date,exit_date,action,pnl,pnl_pct,holding_days
+2024-06-06,2024-07-16,max_holding_period,76580.73,0.007658,40
+2024-08-07,2024-09-16,max_holding_period,-387019.9,-0.038315,40
+2025-01-23,2025-03-04,max_holding_period,63934.59,0.006542,40
+2025-03-12,2025-04-10,stop_loss,-695242.94,-0.071383,29

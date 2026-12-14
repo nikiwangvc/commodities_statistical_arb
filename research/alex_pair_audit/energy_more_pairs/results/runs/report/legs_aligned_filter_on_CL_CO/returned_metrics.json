@@ -1,0 +1,35 @@
+{
+ "start": "2023-02-07",
+ "end": "2026-02-12",
+ "n_days": 758,
+ "total_return": -0.135273,
+ "cagr": -0.047231,
+ "ann_vol": 0.04399,
+ "sharpe": -1.0774,
+ "sortino": -0.2403,
+ "max_drawdown": -0.139167,
+ "calmar": -0.3394,
+ "n_trades": 2,
+ "n_win": 0,
+ "n_loss": 2,
+ "win_rate": 0.0,
+ "avg_win": 0.0,
+ "avg_loss": -674564.99,
+ "profit_factor": 0.0,
+ "avg_holding_days": 17.0,
+ "nt_stats_returns": {
+  "Returns Volatility (252 days)": 0.05318933816214955,
+  "Average (Return)": -0.00016077807652582293,
+  "Average Loss (Return)": -0.0350496206826294,
+  "Average Win (Return)": NaN,
+  "Sharpe Ratio (252 days)": -0.7617330217757686,
+  "Sortino Ratio (252 days)": -0.7612932204646916,
+  "Profit Factor": 0.0,
+  "Risk Return Ratio": -0.04798467002486743
+ },
+ "nt_stats_general": {
+  "Long Ratio": 0.5
+ },
+ "lag_name": "CL_CO",
+ "assets": "CL/CO"
+}

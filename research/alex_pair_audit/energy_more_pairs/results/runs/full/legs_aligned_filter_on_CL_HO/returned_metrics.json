@@ -1,0 +1,35 @@
+{
+ "start": "2020-01-08",
+ "end": "2026-02-12",
+ "n_days": 1534,
+ "total_return": 0.11976,
+ "cagr": 0.018768,
+ "ann_vol": 0.019192,
+ "sharpe": 0.9784,
+ "sortino": 0.4892,
+ "max_drawdown": -0.024903,
+ "calmar": 0.7536,
+ "n_trades": 4,
+ "n_win": 3,
+ "n_loss": 1,
+ "win_rate": 0.75,
+ "avg_win": 400643.84,
+ "avg_loss": -2250.94,
+ "profit_factor": 533.9687,
+ "avg_holding_days": 17.75,
+ "nt_stats_returns": {
+  "Returns Volatility (252 days)": 0.024667798534534328,
+  "Average (Return)": 6.212349389968847e-05,
+  "Average Loss (Return)": -8.535198319894465e-05,
+  "Average Win (Return)": 0.03857598819793884,
+  "Sharpe Ratio (252 days)": 0.6346379244505626,
+  "Sortino Ratio (252 days)": 168.19366799988688,
+  "Profit Factor": 271.1781501879559,
+  "Risk Return Ratio": 0.03997843144443777
+ },
+ "nt_stats_general": {
+  "Long Ratio": 0.5
+ },
+ "lag_name": "CL_HO",
+ "assets": "CL/HO"
+}

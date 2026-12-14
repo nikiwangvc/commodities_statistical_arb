@@ -1,0 +1,5 @@
+run,days,price_b_is_previous_close,price_b_is_same_day,b_fills,b_fills_at_previous_close,b_fills_at_same_close
+as_delivered_filter_off_CT_ZO,766,1.0,0.0,14,1.0,0.07142857142857142
+as_delivered_filter_off_ZO_ZR,787,1.0,0.0,20,1.0,0.0
+as_delivered_filter_on_CT_ZO,766,1.0,0.0,2,1.0,0.0
+as_delivered_filter_on_ZO_ZR,787,1.0,0.0,4,1.0,0.0

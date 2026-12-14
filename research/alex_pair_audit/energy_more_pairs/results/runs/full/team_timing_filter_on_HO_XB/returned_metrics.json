@@ -1,0 +1,35 @@
+{
+ "start": "2023-01-04",
+ "end": "2026-02-13",
+ "n_days": 782,
+ "total_return": -0.032841,
+ "cagr": -0.010717,
+ "ann_vol": 0.045278,
+ "sharpe": -0.2153,
+ "sortino": -0.0947,
+ "max_drawdown": -0.111139,
+ "calmar": -0.0964,
+ "n_trades": 2,
+ "n_win": 1,
+ "n_loss": 1,
+ "win_rate": 0.5,
+ "avg_win": 63808.44,
+ "avg_loss": -716505.48,
+ "profit_factor": 0.0891,
+ "avg_holding_days": 34.5,
+ "nt_stats_returns": {
+  "Returns Volatility (252 days)": 0.022092364849301393,
+  "Average (Return)": -1.4002214261460822e-05,
+  "Average Loss (Return)": -0.012349904000988765,
+  "Average Win (Return)": 0.03053858441614765,
+  "Sharpe Ratio (252 days)": -0.15971843747636225,
+  "Sortino Ratio (252 days)": -0.18042643600977779,
+  "Profit Factor": 0.49455581863150766,
+  "Risk Return Ratio": -0.01006131584176841
+ },
+ "nt_stats_general": {
+  "Long Ratio": 0.5
+ },
+ "lag_name": "HO_XB",
+ "assets": "HO/XB"
+}

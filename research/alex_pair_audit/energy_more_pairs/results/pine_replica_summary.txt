@@ -1,0 +1,10 @@
+===== window 2023-11-20 to 2026-02-13
+CL.csv / HO.csv  2023-11-20 to 2026-02-13: total +6.57%, 2 trades, Sharpe 1.17, gate passed 2 of 12 windows, max |z| last 10 bars n/a
+CL.csv / XB.csv  2023-11-20 to 2026-02-13: total +1.93%, 1 trades, Sharpe 0.29, gate passed 1 of 11 windows, max |z| last 10 bars n/a
+HO.csv / XB.csv  2023-11-20 to 2026-02-13: total +0.00%, 0 trades, Sharpe 0.00, gate passed 2 of 12 windows, max |z| last 10 bars n/a
+CL.csv / CO.csv  2023-11-20 to 2026-02-13: total +0.00%, 0 trades, Sharpe 0.00, gate passed 0 of 12 windows, max |z| last 10 bars n/a
+===== window 2020-10-20 to 2026-02-13
+CL.csv / HO.csv  2020-10-20 to 2026-02-13: total +6.27%, 4 trades, Sharpe 0.46, gate passed 5 of 27 windows, max |z| last 10 bars n/a
+CL.csv / XB.csv  2020-10-20 to 2026-02-13: total +8.55%, 2 trades, Sharpe 0.78, gate passed 2 of 27 windows, max |z| last 10 bars n/a
+HO.csv / XB.csv  2020-10-20 to 2026-02-13: total -0.25%, 2 trades, Sharpe -0.00, gate passed 2 of 27 windows, max |z| last 10 bars n/a
+CL.csv / CO.csv  2020-10-20 to 2026-02-13: total -2.02%, 4 trades, Sharpe -0.15, gate passed 5 of 27 windows, max |z| last 10 bars n/a

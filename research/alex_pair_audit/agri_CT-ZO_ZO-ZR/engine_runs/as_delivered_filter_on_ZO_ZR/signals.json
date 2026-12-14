@@ -1,0 +1,30 @@
+[
+ {
+  "date": "2024-07-11",
+  "action": "long_spread",
+  "z": -1.49497509556935,
+  "spread": 4.277498815333231,
+  "tranche": 1
+ },
+ {
+  "date": "2024-08-20",
+  "action": "max_holding_period",
+  "z": -1.4327594185934753,
+  "spread": 4.283450989780196,
+  "tranche": 0
+ },
+ {
+  "date": "2024-10-14",
+  "action": "short_spread",
+  "z": 1.8583493419783514,
+  "spread": 1.3737421834053896,
+  "tranche": 1
+ },
+ {
+  "date": "2024-11-25",
+  "action": "max_holding_period",
+  "z": 1.1342084256943878,
+  "spread": 1.3256367546935222,
+  "tranche": 0
+ }
+]

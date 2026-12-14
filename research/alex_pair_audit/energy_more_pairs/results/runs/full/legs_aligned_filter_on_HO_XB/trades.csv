@@ -1,0 +1,4 @@
+entry_date,exit_date,action,pnl,pnl_pct,holding_days
+2025-01-23,2025-03-04,max_holding_period,-221858.19,-0.022186,40
+2025-05-20,2025-06-11,exit,122112.83,0.012489,22
+2026-02-10,2026-02-12,end_of_backtest,235680.46,0.023808,2

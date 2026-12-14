@@ -1,0 +1,35 @@
+{
+ "start": "2023-02-07",
+ "end": "2026-04-10",
+ "n_days": 797,
+ "total_return": 0.019052,
+ "cagr": 0.005993,
+ "ann_vol": 0.031658,
+ "sharpe": 0.2045,
+ "sortino": 0.0788,
+ "max_drawdown": -0.064588,
+ "calmar": 0.0928,
+ "n_trades": 2,
+ "n_win": 2,
+ "n_loss": 0,
+ "win_rate": 1.0,
+ "avg_win": 95840.015,
+ "avg_loss": 0.0,
+ "profit_factor": 0.0,
+ "avg_holding_days": 41.0,
+ "nt_stats_returns": {
+  "Returns Volatility (252 days)": 0.010959903385033823,
+  "Average (Return)": 2.8917925749768775e-05,
+  "Average Loss (Return)": -5.784692213750553e-05,
+  "Average Win (Return)": 0.009571844493811432,
+  "Sharpe Ratio (252 days)": 0.6649070738062207,
+  "Sortino Ratio (252 days)": 139.1876124161823,
+  "Profit Factor": 165.46851829140704,
+  "Risk Return Ratio": 0.04188520862521259
+ },
+ "nt_stats_general": {
+  "Long Ratio": 0.5
+ },
+ "lag_name": "ZO_ZR",
+ "assets": "ZO/ZR"
+}

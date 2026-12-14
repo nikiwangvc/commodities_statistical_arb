@@ -1,0 +1,100 @@
+
+===== window report: 2023-02-06 to 2026-02-13
+-- legs_aligned
+                total_ret_pct        n_trades       sharpe      
+johansen_filter         False  True     False True   False True 
+pair                                                            
+CL_CO                  -17.62 -13.53      7.0   2.0  -1.00 -1.08
+CL_HO                    8.58   8.03      8.0   2.0   0.56  1.15
+CL_XB                   15.26   6.48      5.0   2.0   1.29  0.95
+HO_XB                    6.75   3.55      7.0   2.0   0.47  1.01
+-- team_timing
+                total_ret_pct       n_trades       sharpe      
+johansen_filter         False True     False True   False True 
+pair                                                           
+CL_CO                  -16.79 -9.70      8.0   2.0  -0.98 -0.77
+CL_HO                    8.75  8.39      8.0   3.0   0.55  1.03
+CL_XB                   12.03  6.43      5.0   2.0   1.10  0.97
+HO_XB                    3.84  0.00      5.0   0.0   0.28  0.00
+-- as_delivered
+                total_ret_pct       n_trades       sharpe      
+johansen_filter         False True     False True   False True 
+pair                                                           
+CL_CO                    3.65 -5.81     11.0   3.0   0.15 -0.22
+CL_HO                    1.92  7.61      8.0   3.0   0.12  0.62
+CL_XB                   37.33  7.49     10.0   2.0   1.04  0.55
+HO_XB                   18.42  0.22     13.0   1.0   0.52  0.04
+team timing, all four pairs together:
+                 trades  entries_per_10d
+johansen_filter                         
+False                26             0.46
+True                  7             0.12
+
+===== window full: 2020-01-08 to 2026-02-13
+-- legs_aligned
+                total_ret_pct        n_trades       sharpe      
+johansen_filter         False  True     False True   False True 
+pair                                                            
+CL_CO                  -18.49  -5.32     16.0   8.0  -0.46 -0.16
+CL_HO                  -11.19  11.98     15.0   4.0  -0.27  0.98
+CL_XB                    0.31   1.25     18.0   6.0   0.04  0.08
+HO_XB                   -4.07   1.35     15.0   3.0  -0.07  0.09
+-- team_timing
+                total_ret_pct        n_trades       sharpe      
+johansen_filter         False  True     False True   False True 
+pair                                                            
+CL_CO                  -20.08 -17.13      8.0   4.0  -0.90 -0.93
+CL_HO                    1.98   8.13      8.0   2.0   0.13  0.94
+CL_XB                    0.23   0.18      6.0   2.0   0.04  0.03
+HO_XB                   -5.43  -3.28      4.0   2.0  -0.32 -0.22
+-- as_delivered
+                total_ret_pct        n_trades       sharpe      
+johansen_filter         False  True     False True   False True 
+pair                                                            
+CL_CO                  111.19  19.73     38.0  12.0   0.74  0.32
+CL_HO                   10.27  12.42     24.0   9.0   0.21  0.30
+CL_XB                   32.48  27.78     22.0   8.0   0.41  0.52
+HO_XB                    0.82   5.43     17.0   3.0   0.07  0.19
+team timing, all four pairs together:
+                 trades  entries_per_10d
+johansen_filter                         
+False                26             0.19
+True                 10             0.07
+
+report CL_HO gate on, next close:
+entry_date  exit_date       pnl  pnl_pct  holding_days
+2024-05-31 2024-07-10 239907.68   0.0240            40
+2025-01-17 2025-02-05 336152.48   0.0329            19
+2025-03-06 2025-03-24 301058.08   0.0284            18
+
+report CL_XB gate on, next close:
+entry_date  exit_date       pnl  pnl_pct  holding_days
+2025-01-27 2025-02-06 421192.03   0.0421            10
+2025-09-18 2025-10-02 253654.69   0.0243            14
+
+report CL_CO gate on, next close:
+entry_date  exit_date        pnl  pnl_pct  holding_days
+2025-01-06 2025-01-15 -687301.55  -0.0687             9
+2025-06-10 2025-06-27 -543888.66  -0.0578            17
+
+full CL_HO gate on, next close:
+entry_date  exit_date       pnl  pnl_pct  holding_days
+2025-01-27 2025-02-05 462042.71   0.0462             9
+2025-03-06 2025-03-24 339650.34   0.0321            18
+
+full HO_XB gate on, next close:
+entry_date  exit_date        pnl  pnl_pct  holding_days
+2025-01-23 2025-03-04   63808.44   0.0064            40
+2025-03-12 2025-04-10 -716505.48  -0.0719            29
+
+full CL_XB gate on, next close:
+entry_date  exit_date        pnl  pnl_pct  holding_days
+2025-01-08 2025-01-13 -574461.32  -0.0574             5
+2025-09-03 2025-10-02  457182.84   0.0477            29
+
+full CL_CO gate on, next close:
+entry_date  exit_date        pnl  pnl_pct  holding_days
+2024-08-14 2024-09-23 -381405.97  -0.0381            40
+2024-09-26 2024-11-05  -42485.57  -0.0044            40
+2025-01-06 2025-01-15 -719060.17  -0.0760             9
+2025-06-03 2025-06-24 -383759.84  -0.0434            21
